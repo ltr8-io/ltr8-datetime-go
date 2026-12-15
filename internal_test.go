@@ -66,6 +66,9 @@ func TestInByOffsetsIsTimeDate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if int64(int(year)) != year {
+				continue // time.Date takes an int.
+			}
 			for _, zone := range zones {
 				got := d.inByOffsets(zone)
 				want := time.Date(int(year), time.Month(md[0]), md[1], 0, 0, 0, 0, zone)

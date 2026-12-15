@@ -263,6 +263,9 @@ func TestDateOf(t *testing.T) {
 			tm := time.Unix(u, 999_999_999).In(loc)
 			y, m, d := tm.Date()
 			got := datetime.DateOf(tm)
+			if int64(int(got.Year())) != got.Year() {
+				continue // On a platform whose int has 32 bits, the host's Date wraps and DateOf does not.
+			}
 			if got.Year() != int64(y) || got.Month() != int(m) || got.Day() != d {
 				t.Errorf("%d in %v: %v, but Date gives %d-%d-%d", u, loc, got, y, m, d)
 			}
@@ -273,7 +276,7 @@ func TestDateOf(t *testing.T) {
 	far := int64(292277026600)
 	wrapped := time.Date(int(far), 6, 1, 0, 0, 0, 0, time.UTC)
 	y, m, d := wrapped.Date()
-	if got := datetime.DateOf(wrapped); got.Year() != int64(y) || got.Month() != int(m) || got.Day() != d {
+	if got := datetime.DateOf(wrapped); int64(int(far)) == far && got.Year() != int64(y) || got.Month() != int(m) || got.Day() != d {
 		t.Errorf("DateOf of a time past the range is %v, and Date gives %d-%d-%d", got, y, m, d)
 	}
 }
@@ -446,7 +449,13 @@ func TestDateOrderMatchesTime(t *testing.T) {
 			t.Errorf("offset %d: first is not before last", off)
 		}
 		for _, d := range []datetime.Date{first, last} {
+			if back := datetime.DateOf(d.In(zone)); back != d {
+				t.Errorf("offset %d: %v reads back as %v", off, d, back)
+			}
 			y, m, day := d.In(zone).Date()
+			if int64(int(d.Year())) != d.Year() {
+				continue // The host's Date answers an int.
+			}
 			if int64(y) != d.Year() || int(m) != d.Month() || day != d.Day() {
 				t.Errorf("offset %d: %v reads back as %d-%d-%d", off, d, y, m, day)
 			}
