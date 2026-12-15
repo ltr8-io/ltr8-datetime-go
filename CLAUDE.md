@@ -160,8 +160,7 @@ Each is easy to break silently; the test that holds it is named.
   least, and read only between. The test maps memory that faults for every byte of such a text, so a
   scan before the judgement or a count that reads it is a failed test and no crash
   (`TestNoTextThatTheLengthRefusesIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`). It is built for
-  darwin and linux, and holds `unsafe`,
-  which no other file may.
+  darwin and linux, and holds `unsafe`, which no other file may.
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
 - **The default is 64 code points and the upper bound 512**, for a duration and a period, and one
