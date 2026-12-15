@@ -123,4 +123,3 @@ func readError(format, text string) (any, error) {
 	}
 	return nil, err
 }
-
