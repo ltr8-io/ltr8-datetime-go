@@ -282,7 +282,7 @@ if err != nil {
 d, err := parser.Parse(text)
 fmt.Println(d, err)
 // Output:
-// datetime: the text is longer than MaxLength
+// datetime: the text is longer than MaxLength, 64 code points
 // 5s <nil>
 ```
 
@@ -330,11 +330,12 @@ as a field, an element of a slice and a value of a map. A `Date` is also the key
 - `MarshalText` gives the text. A `Date` with a year outside 0000 to 9999 has none, and is refused
   with a `*TextError`, so a field that may hold one is a pointer or a `string`.
 - `UnmarshalText` reads exactly as `ParseDate`, `ParseOffsetTime` and `ParsePeriod` do, under the
-  default length. It judges the length before it copies or reads any octet and keeps nothing of
-  the octets. A refusal is the same `*ParseError` or `*ConstraintError`, and leaves the receiver as
-  it was. No period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so
-  `UnmarshalText` reads every one back. A text of more than 64 code points, which a parser with a
-  raised `MaxLength` reads, is one of leading zeros, and a field that may hold one is a `string`.
+  default length. It refuses a text of more than 256 octets, the default's four times, without a
+  read of it, counts one of 65 to 256, copies none and keeps nothing of the octets. A refusal is the
+  same `*ParseError` or `*ConstraintError`, and leaves the receiver as it was. No period that
+  `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText` reads every
+  one back. A text of more than 64 code points, which a parser with a raised `MaxLength` reads, is
+  one of leading zeros, and a field that may hold one is a `string`.
 - A JSON `null` is no text, and `encoding/json` leaves the field as it was without calling it.
 - `encoding/json` turns a lone surrogate, and an octet that is no UTF-8, into U+FFFD before it
   gives the text over, and no text read holds that character, so the read refuses it.
@@ -411,7 +412,9 @@ alone.
 | `ParseDuration` | `P1DT2H3M4.123456789S` | 29 ns | none |
 | `ParseDuration`, `ParsePeriod` | 64 code points, the most that the default reads | 81 ns | none |
 | `ValidDuration`, `ValidPeriod` | 64 code points, refused at the last | 74 ns | none |
-| `ValidDuration` | a text of 66 to 256 octets, past the length: counted in code points | 39 ns | none |
+| `ValidDuration` | a text of 65 to 256 octets of ASCII, past the length: counted in code points | 39 ns | none |
+| `ValidDuration` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 394 ns | none |
+| `ValidDuration` | the same at `MaxLength` 512: 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
 | `ValidDuration` | a text of more than 256 octets, any to 1 MiB, refused unread | 5 ns | none |
 | `ValidOffsetTime` | a fraction of 1 KiB, refused | 0.59 us | none |
 | `ValidOffsetTime`, `ValidDateTime` | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |

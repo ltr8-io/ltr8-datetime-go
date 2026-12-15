@@ -143,10 +143,11 @@ func fractionBroken(digits int8, nanosecond int) bool {
 	return digits != 0 && nanosecond%powersOfTen[9-(digits-1)] != 0
 }
 
-// lengthBroken reports which limit of length the text breaks, counted in code points: a character
-// of any width counts one, and so does each maximal subpart of octets that are no UTF-8. The count
-// is ltr8-unicode-units', which reads a text only where its length in bytes leaves the answer open.
-func lengthBroken[T text](least, most int, s T) (Constraint, bool) {
+// lengthBroken reports which limit of length the text breaks, counted in code points, and that
+// limit: a character of any width counts one, and so does each maximal subpart of octets that are
+// no UTF-8. The count is ltr8-unicode-units', which reads a text only where its length in bytes
+// leaves the answer open. It allocates nothing.
+func lengthBroken[T text](least, most int, s T) (c Constraint, limit int, bad bool) {
 	if most == 0 {
 		most = defaultMaxLength
 	}
@@ -161,11 +162,19 @@ func lengthBroken[T text](least, most int, s T) (Constraint, bool) {
 	}
 	switch {
 	case tooShort:
-		return ConstraintMinLength, true
+		return ConstraintMinLength, least, true
 	case tooLong:
-		return ConstraintMaxLength, true
+		return ConstraintMaxLength, most, true
 	}
-	return "", false
+	return "", 0, false
+}
+
+// lengthRefusal is the refusal for the limit of length that the text breaks, or nil.
+func lengthRefusal[T text](least, most int, s T) *ConstraintError {
+	if c, limit, bad := lengthBroken(least, most, s); bad {
+		return &ConstraintError{Constraint: c, limit: limit}
+	}
+	return nil
 }
 
 type instant struct {
@@ -433,10 +442,10 @@ func (p DateTimeParser) Violation(t time.Time) (Constraint, bool) {
 // since 0 is a value that a caller sets for each of them but MultipleOf.
 type DurationOptions struct {
 	// MinLength admits a text of at least this many code points, 0 or more. Unset admits any
-	// length.
+	// length. A text of fewer octets than it is refused unread.
 	MinLength *int
-	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. The
-	// length is judged before any of the text is read.
+	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. A text of
+	// more than four times it in octets is refused unread, and one between is counted.
 	MaxLength *int
 	// FractionDigits admits a fraction of a second that is a whole number of 10^-n seconds, n
 	// being 0 to 9.
@@ -512,16 +521,17 @@ func (p DurationParser) violation(nanos int64, fraction int) (Constraint, bool) 
 }
 
 // Parse reads text as [ParseDuration] does, under the options. A text whose length breaks one is
-// refused first, for that and before any of it is read, with a [*ConstraintError]. A text that is
-// no duration is refused with a [*ParseError]. A duration that an option refuses is refused with a
-// [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax and
-// MultipleOf that it breaks. The time.Duration beside an error is 0.
+// refused first, for that, with a [*ConstraintError]: a text of more than four times MaxLength in
+// octets, or of fewer octets than MinLength, is refused unread, and one between is counted. A text
+// that is no duration is refused with a [*ParseError]. A duration that an option refuses is refused
+// with a [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax
+// and MultipleOf that it breaks. The time.Duration beside an error is 0.
 func (p DurationParser) Parse(text string) (time.Duration, error) { return parseDuration(text, p) }
 
 // Valid reports whether [DurationParser.Parse] reads text. It allocates nothing, for a text that
 // is refused as for one that is read.
 func (p DurationParser) Valid(text string) bool {
-	if _, bad := lengthBroken(p.least, p.most, text); bad {
+	if _, _, bad := lengthBroken(p.least, p.most, text); bad {
 		return false
 	}
 	nanos, reason, _ := scanDuration(text)
@@ -544,10 +554,10 @@ func (p DurationParser) Violation(d time.Duration) (Constraint, bool) {
 // PeriodOptions holds the options of a [PeriodParser]. An option is unset where it is nil.
 type PeriodOptions struct {
 	// MinLength admits a text of at least this many code points, 0 or more. Unset admits any
-	// length.
+	// length. A text of fewer octets than it is refused unread.
 	MinLength *int
-	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. The
-	// length is judged before any of the text is read.
+	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. A text of
+	// more than four times it in octets is refused unread, and one between is counted.
 	MaxLength *int
 	// Min admits the period and the longer ones, by the signed months.
 	Min *Period
@@ -611,16 +621,17 @@ func (p PeriodParser) violationOf(months int64) (Constraint, bool) {
 func (p PeriodParser) violation(v Period) (Constraint, bool) { return p.violationOf(int64(v.months)) }
 
 // Parse reads text as [ParsePeriod] does, under the options. A text whose length breaks one is
-// refused first, for that and before any of it is read, with a [*ConstraintError]. A text that is
-// no period is refused with a [*ParseError]. A period that an option refuses is refused with a
-// [*ConstraintError], by the first of Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf that it
-// breaks. The Period beside an error is the zero one.
+// refused first, for that, with a [*ConstraintError]: a text of more than four times MaxLength in
+// octets, or of fewer octets than MinLength, is refused unread, and one between is counted. A text
+// that is no period is refused with a [*ParseError]. A period that an option refuses is refused
+// with a [*ConstraintError], by the first of Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf
+// that it breaks. The Period beside an error is the zero one.
 func (p PeriodParser) Parse(text string) (Period, error) { return parsePeriod(text, p) }
 
 // Valid reports whether [PeriodParser.Parse] reads text. It allocates nothing, for a text that is
 // refused as for one that is read.
 func (p PeriodParser) Valid(text string) bool {
-	if _, bad := lengthBroken(p.least, p.most, text); bad {
+	if _, _, bad := lengthBroken(p.least, p.most, text); bad {
 		return false
 	}
 	months, reason, _ := scanPeriod(text)

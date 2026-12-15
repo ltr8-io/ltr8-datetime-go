@@ -61,8 +61,8 @@ func (p *Period) UnmarshalText(octets []byte) error {
 }
 
 func parsePeriod[T text](s T, p PeriodParser) (Period, error) {
-	if c, bad := lengthBroken(p.least, p.most, s); bad {
-		return Period{}, &ConstraintError{Constraint: c}
+	if refusal := lengthRefusal(p.least, p.most, s); refusal != nil {
+		return Period{}, refusal
 	}
 	months, reason, index := scanPeriod(s)
 	if reason != "" {

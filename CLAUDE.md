@@ -153,12 +153,14 @@ Each is easy to break silently; the test that holds it is named.
   `TestAFaultIsReadAtItsOwnIndexAlone`). Every reason has a text (`TestEveryReasonHasAText`).
 - **The length counts code points as the text is written**, a character of any width and each
   maximal subpart of octets that are no UTF-8 one each, by ltr8-unicode-units
-  (`TestTheLengthIsInCodePoints`, `FuzzRead`, `TestTheIndependentCountOfCodePoints`). It is judged
-  first, from the length in bytes alone where that settles it, a text of more than four times the
-  maximum or of fewer bytes than the least, and read only between. The test maps memory that faults
-  for every byte of such a text, so a scan before the judgement or a count that reads it is a failed
-  test and no crash (`TestNoTextThatTheLengthRefusesIsRead`,
-  `TestTheGuardedTextFaultsWhereItIsRead`). It is built for darwin and linux, and holds `unsafe`,
+  (`TestTheLengthIsInCodePoints`, `FuzzRead`, `TestTheIndependentCountOfCodePoints`). A refusal for
+  a length says which option and its limit in code points, in an unexported field that only `Error`
+  reads (`TestALengthRefusalStatesTheUnitAndTheLimit`). It is judged first, from the length in bytes
+  alone where that settles it, a text of more than four times the maximum or of fewer bytes than the
+  least, and read only between. The test maps memory that faults for every byte of such a text, so a
+  scan before the judgement or a count that reads it is a failed test and no crash
+  (`TestNoTextThatTheLengthRefusesIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`). It is built for
+  darwin and linux, and holds `unsafe`,
   which no other file may.
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).

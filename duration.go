@@ -45,8 +45,8 @@ func ParseDuration(text string) (time.Duration, error) { return DurationParser{}
 func ValidDuration(text string) bool { return DurationParser{}.Valid(text) }
 
 func parseDuration[T text](s T, p DurationParser) (time.Duration, error) {
-	if c, bad := lengthBroken(p.least, p.most, s); bad {
-		return 0, &ConstraintError{Constraint: c}
+	if refusal := lengthRefusal(p.least, p.most, s); refusal != nil {
+		return 0, refusal
 	}
 	nanos, reason, index := scanDuration(s)
 	if reason != "" {

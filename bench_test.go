@@ -110,11 +110,19 @@ func BenchmarkValid(b *testing.B) {
 }
 
 // A text past the length is refused by its length. One of more than four times the maximum in
-// octets is refused before any octet is read, so that row does not grow with the text; one between
-// is read as far as the count needs, and is the dearest.
+// octets is refused before any octet is read, so that row does not grow with the text; one of 65 to
+// 256 octets is counted, as far as the count needs, and the dearest is of characters of four
+// octets, which the count must walk to its end: 63 of them and three more, 255 octets.
 func BenchmarkTooLong(b *testing.B) {
-	for _, n := range []int{65, 1 << 8, 1<<8 + 1, 1 << 10, 1 << 20} {
-		text := "PT" + strings.Repeat("0", n-3) + "1S"
+	wide := strings.Repeat("\U0001f600", 63) + "xyz"
+	for _, text := range []string{
+		"PT" + strings.Repeat("0", 63) + "S",  // 66 octets, the first that is counted
+		"PT" + strings.Repeat("0", 253) + "S", // 256 octets, the last
+		"PT" + strings.Repeat("0", 254) + "S", // 257 octets, refused unread
+		"PT" + strings.Repeat("0", 1<<10) + "S",
+		"PT" + strings.Repeat("0", 1<<20) + "S",
+		wide, // 255 octets, 66 code points: the dearest that is counted
+	} {
 		if _, err := datetime.ParseDuration(text); err == nil {
 			b.Fatal("a text past the default is read")
 		}
@@ -124,6 +132,21 @@ func BenchmarkTooLong(b *testing.B) {
 			}
 		})
 	}
+	// At the upper bound the band is as wide as 2,048 octets: 511 characters of four octets and
+	// three more.
+	parser, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(512)})
+	if err != nil {
+		b.Fatal(err)
+	}
+	wide = strings.Repeat("\U0001f600", 511) + "xyz"
+	if parser.Valid(wide) {
+		b.Fatal("a text past the upper bound is read")
+	}
+	b.Run(fmt.Sprint(len(wide), " octets, MaxLength 512"), func(b *testing.B) {
+		for b.Loop() {
+			benchSink = parser.Valid(wide)
+		}
+	})
 }
 
 func BenchmarkWrite(b *testing.B) {

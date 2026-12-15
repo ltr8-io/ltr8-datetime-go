@@ -142,3 +142,39 @@ func TestTheIndependentCountOfCodePoints(t *testing.T) {
 		}
 	}
 }
+
+// A refusal for a length says which limit, and the limit in code points, which is the caller's own
+// argument or the default. It holds nothing of the text, whatever the text is.
+func TestALengthRefusalStatesTheUnitAndTheLimit(t *testing.T) {
+	du, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(5), MaxLength: new(8)})
+	must(t, err)
+	pe, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(12)})
+	must(t, err)
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"a text over a maximum", parseErr(du.Parse("\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600\U0001f600")),
+			"datetime: the text is longer than MaxLength, 8 code points"},
+		{"a text under a least", parseErr(du.Parse("€€")),
+			"datetime: the text is shorter than MinLength, 5 code points"},
+		{"a text under a least, a period", parseErr(pe.Parse("P1M")),
+			"datetime: the text is shorter than MinLength, 12 code points"},
+		{"the default", parseErr(datetime.ParseDuration(strings.Repeat("\xed\xa0\x80", 22))),
+			"datetime: the text is longer than MaxLength, 64 code points"},
+		{"the default, a period", parseErr(datetime.ParsePeriod(strings.Repeat("x", 65))),
+			"datetime: the text is longer than MaxLength, 64 code points"},
+	} {
+		if tc.err == nil || tc.err.Error() != tc.want {
+			t.Errorf("%s: %v, want %q", tc.name, tc.err, tc.want)
+		}
+	}
+	var p datetime.Period
+	if err := p.UnmarshalText([]byte(strings.Repeat("\xe2\x82", 65))); err == nil ||
+		err.Error() != "datetime: the text is longer than MaxLength, 64 code points" {
+		t.Errorf("UnmarshalText: %v", err)
+	}
+}
+
+func parseErr[T any](_ T, err error) error { return err }

@@ -103,7 +103,7 @@ func ExampleNewDurationParser() {
 	d, err := parser.Parse(text)
 	fmt.Println(d, err)
 	// Output:
-	// datetime: the text is longer than MaxLength
+	// datetime: the text is longer than MaxLength, 64 code points
 	// 5s <nil>
 }
 

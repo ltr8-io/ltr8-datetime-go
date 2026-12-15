@@ -477,7 +477,7 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 		if !tc.valid(of(64)) || tc.valid(of(65)) {
 			t.Errorf("%s: the default is not 64", tc.unit)
 		}
-		if err := tc.parse(of(65)); err == nil || err.Error() != "datetime: the text is longer than MaxLength" {
+		if err := tc.parse(of(65)); err == nil || err.Error() != "datetime: the text is longer than MaxLength, 64 code points" {
 			t.Errorf("%s: %v", tc.unit, err)
 		}
 		valid, parse := tc.raise(512)
