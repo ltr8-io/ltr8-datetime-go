@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // The time of a read is measured and never asserted: no test reads a clock. "go test -bench ."

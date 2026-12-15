@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // The -00:00 of RFC 3339 section 4.3 is known by the pointer of the location, and by no other

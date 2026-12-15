@@ -47,10 +47,10 @@ Nothing is released yet.
 
 ## Use
 
-The package's name is `datetime`, and its import path ends in `ltr8-datetime-go`:
+The package's name is `datetime`, the last element of its import path:
 
 ```
-import datetime "github.com/ltr8-io/ltr8-datetime-go"
+import datetime "ltr8.io/datetime"
 ```
 
 A read gives a value and an error, and beside an error the value is the zero one: the zero `Date`,

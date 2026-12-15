@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // A second reading of the formats, written from RFC 3339's ABNF and XML Schema's lexical forms
