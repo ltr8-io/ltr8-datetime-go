@@ -428,7 +428,7 @@ func TestTheParserBesideARefusalIsTheZeroOne(t *testing.T) {
 			t.Errorf("%q: %v, %v", text, e1, e2)
 		}
 	}
-	// The default is 64 octets and the upper bound 512, for each.
+	// The default is 64 code points and the upper bound 512, for each.
 	long := "P" + repeat("0", 61) + "1M"
 	if len(long) != 64 || !datetime.ValidPeriod(long) || datetime.ValidPeriod(long+"") && datetime.ValidPeriod("P"+repeat("0", 62)+"1M") {
 		t.Error("the default length of a period is not 64")

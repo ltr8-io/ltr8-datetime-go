@@ -26,8 +26,9 @@
 // stands. A read of part of a larger text is a read of a slice of it, and an index counts from
 // the slice's start.
 //
-// A duration's and a period's text is held to a length, 64 octets by default, which a parser
-// raises to 512 at most. The length is judged before any octet of the text is read.
+// A duration's and a period's text is held to a length, 64 code points by default, which a parser
+// raises to 512 at most. The length is counted in code points, by ltr8-unicode-units, and is
+// judged before any octet of the text is read where the text's length in bytes settles it.
 //
 // This is the Go port of ltr8-datetime, a library that answers alike in several languages:
 // https://github.com/ltr8-io/ltr8-datetime.

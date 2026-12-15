@@ -106,7 +106,7 @@ var (
 )
 
 // readDuration answers the nanoseconds as a decimal, and whether the text is read. The text is at
-// most 64 octets, which the default admits.
+// most 64 code points, which the default admits.
 func readDuration(s string) (string, bool) {
 	if len(s) > 64 {
 		return "", false

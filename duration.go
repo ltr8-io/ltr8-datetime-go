@@ -31,9 +31,10 @@ func DurationText(d time.Duration) (string, error) {
 //
 // What the RFC and the schema admit and this library refuses is a fraction of ten digits or more,
 // and a duration of more than 2^63 - 1 nanoseconds either side of zero, which no time.Duration
-// holds. A text of more than 64 octets is refused for its length before any octet of it is read: a
-// duration of more digits than that is led by zeros, since none that is read has a text of more
-// than 27 octets. [NewDurationParser] raises the limit to 512.
+// holds. A text of more than 64 code points is refused for its length, before any octet of it is
+// read where its length in bytes settles it: a duration of more digits than that is led by zeros,
+// since none that is read has a text of more than 27 code points. [NewDurationParser] raises the
+// limit to 512.
 //
 // A refusal is a [*ParseError] or a [*ConstraintError], and the time.Duration beside it is 0. The
 // standard library's time.ParseDuration reads other texts, such as 1h30m0s, and none of these.
@@ -44,7 +45,7 @@ func ParseDuration(text string) (time.Duration, error) { return DurationParser{}
 func ValidDuration(text string) bool { return DurationParser{}.Valid(text) }
 
 func parseDuration[T text](s T, p DurationParser) (time.Duration, error) {
-	if c, bad := p.length(len(s)); bad {
+	if c, bad := lengthBroken(p.least, p.most, s); bad {
 		return 0, &ConstraintError{Constraint: c}
 	}
 	nanos, reason, index := scanDuration(s)

@@ -44,13 +44,13 @@ func (p Period) MarshalText() ([]byte, error) {
 	return append([]byte(nil), appendPeriod(buf[:0], p.months)...), nil
 }
 
-// UnmarshalText reads a period as [ParsePeriod] does, to its default length of 64 octets, which is
-// judged before any octet is read. A refusal leaves the Period as it was. encoding/json hands it
-// the text after it has replaced a lone surrogate or an octet that is no UTF-8 with U+FFFD, which
-// is refused as any character beyond ASCII is. No period that [Period.MarshalText] writes is
-// longer than 14 octets, "-P178956970Y8M", so every one is read again. A longer text, which a
-// parser reads to 512 octets, is a text of leading zeros, and a field that may hold one is a
-// string.
+// UnmarshalText reads a period as [ParsePeriod] does, to its default length of 64 code points,
+// which is judged before any octet is read where the length in bytes settles it. A refusal leaves
+// the Period as it was. encoding/json hands it the text after it has replaced a lone surrogate or
+// an octet that is no UTF-8 with U+FFFD, which is refused as any character beyond ASCII is. No
+// period that [Period.MarshalText] writes is longer than 14 octets, "-P178956970Y8M", so every one
+// is read again. A longer text, which a parser reads to 512 code points, is a text of leading
+// zeros, and a field that may hold one is a string.
 func (p *Period) UnmarshalText(octets []byte) error {
 	v, err := parsePeriod(octets, PeriodParser{})
 	if err != nil {
@@ -61,7 +61,7 @@ func (p *Period) UnmarshalText(octets []byte) error {
 }
 
 func parsePeriod[T text](s T, p PeriodParser) (Period, error) {
-	if c, bad := p.length(len(s)); bad {
+	if c, bad := lengthBroken(p.least, p.most, s); bad {
 		return Period{}, &ConstraintError{Constraint: c}
 	}
 	months, reason, index := scanPeriod(s)
@@ -81,8 +81,9 @@ func parsePeriod[T text](s T, p PeriodParser) (Period, error) {
 // those. The sign is XML Schema's.
 //
 // A period of more than 2147483647 months, or of less than -2147483648, is refused. A text of more
-// than 64 octets is refused for its length before any octet of it is read: a period of more digits
-// than that is led by zeros. [NewPeriodParser] raises the limit to 512.
+// than 64 code points is refused for its length, before any octet of it is read where its length
+// in bytes settles it: a period of more digits than that is led by zeros. [NewPeriodParser] raises
+// the limit to 512.
 //
 // A refusal is a [*ParseError] or a [*ConstraintError], and the Period beside it is the zero one.
 func ParsePeriod(text string) (Period, error) { return PeriodParser{}.Parse(text) }

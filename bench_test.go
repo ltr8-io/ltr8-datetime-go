@@ -66,9 +66,9 @@ func BenchmarkRead(b *testing.B) {
 		{"date-time of +01:00", "2026-05-17T10:30:15.123456789+01:00", parseDateTime},
 		{"date-time of +05:30", "2026-05-17T10:30:15.123456789+05:30", parseDateTime},
 		{"duration", "P1DT2H3M4.123456789S", parseDuration},
-		{"duration of 64 octets", "PT" + strings.Repeat("0", 60) + "1S", parseDuration},
+		{"duration of 64 code points", "PT" + strings.Repeat("0", 60) + "1S", parseDuration},
 		{"period", "P1Y6M", parsePeriod},
-		{"period of 64 octets", "P" + strings.Repeat("0", 61) + "1M", parsePeriod},
+		{"period of 64 code points", "P" + strings.Repeat("0", 61) + "1M", parsePeriod},
 	} {
 		b.Run(tc.name, func(b *testing.B) { benchParse(b, tc.text, tc.read) })
 	}
@@ -87,10 +87,10 @@ func BenchmarkValid(b *testing.B) {
 		{"time", "10:30:15.123456789+05:30", datetime.ValidOffsetTime, parseTime, ""},
 		{"date-time", "2026-05-17T10:30:15.123456789+05:30", datetime.ValidDateTime, parseDateTime, ""},
 		{"duration", "P1DT2H3M4.123456789S", datetime.ValidDuration, parseDuration, ""},
-		{"duration of 64 octets, a fault last", "PT" + strings.Repeat("0", 60) + "1X", datetime.ValidDuration, parseDuration,
+		{"duration of 64 code points, a fault last", "PT" + strings.Repeat("0", 60) + "1X", datetime.ValidDuration, parseDuration,
 			datetime.ReasonDesignator},
-		{"period of 64 octets", "P" + strings.Repeat("0", 61) + "1M", datetime.ValidPeriod, parsePeriod, ""},
-		{"period of 64 octets, a fault last", "P" + strings.Repeat("0", 61) + "1X", datetime.ValidPeriod, parsePeriod,
+		{"period of 64 code points", "P" + strings.Repeat("0", 61) + "1M", datetime.ValidPeriod, parsePeriod, ""},
+		{"period of 64 code points, a fault last", "P" + strings.Repeat("0", 61) + "1X", datetime.ValidPeriod, parsePeriod,
 			datetime.ReasonDesignator},
 		// The dearest texts of a time and a date-time: a fraction of any length is walked to its
 		// end,
@@ -109,10 +109,11 @@ func BenchmarkValid(b *testing.B) {
 	}
 }
 
-// A text past the length is refused by its length, before any octet is read: the row does not grow
-// with the text.
+// A text past the length is refused by its length. One of more than four times the maximum in
+// octets is refused before any octet is read, so that row does not grow with the text; one between
+// is read as far as the count needs, and is the dearest.
 func BenchmarkTooLong(b *testing.B) {
-	for _, n := range []int{65, 1 << 10, 1 << 20} {
+	for _, n := range []int{65, 1 << 8, 1<<8 + 1, 1 << 10, 1 << 20} {
 		text := "PT" + strings.Repeat("0", n-3) + "1S"
 		if _, err := datetime.ParseDuration(text); err == nil {
 			b.Fatal("a text past the default is read")

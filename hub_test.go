@@ -75,19 +75,19 @@ var formats = map[string]suiteFormat{
 // The cases of the suite at the commit that scripts/fetch-references.sh pins, by family and by
 // format, as the hub's README counts them. A moved pin changes them, and shows here what it brings.
 var wantCases = map[string]int{
-	"choice-duration-forms": 16, "choice-fraction-length": 22, "choice-leap-second": 11, "choice-length-limit": 196,
+	"choice-duration-forms": 16, "choice-fraction-length": 22, "choice-leap-second": 11, "choice-length-limit": 200,
 	"choice-span-range": 29, "choice-writing": 46, "date-fields": 428, "date-grammar": 122, "date-time-grammar": 192,
 	"duration-grammar": 375, "duration-values": 43, "first-fault": 35, "fractions": 108, "host-patterns": 322,
 	"host-values": 328, "module-tables": 98, "octets": 444, "offsets": 72, "options": 513, "period-grammar": 158,
 	"period-values": 22, "rfc-examples": 9, "sampled": 399, "time-fields": 99, "time-grammar": 461,
 }
 
-var wantFormats = map[string]int{"date": 872, "time": 1177, "date-time": 843, "duration": 1059, "period": 597}
+var wantFormats = map[string]int{"date": 872, "time": 1177, "date-time": 843, "duration": 1061, "period": 599}
 
-const wantCasesTotal = 4548
+const wantCasesTotal = 4552
 
 // The capabilities of the suite, and the cases that each marks.
-var wantMarked = map[string]int{"octets": 484, "lone_surrogates": 20, "YEAR": 8, "MAGNITUDE": 4, "MONTHS_RANGE": 2}
+var wantMarked = map[string]int{"octets": 488, "lone_surrogates": 20, "YEAR": 8, "MAGNITUDE": 4, "MONTHS_RANGE": 2}
 
 // The port's declarations of what it lacks, which docs/differences.md of the hub states. A Go
 // string is bytes and holds no lone surrogate; a time.Duration holds -2^63 and no more than
@@ -101,7 +101,7 @@ const (
 	wantSkipped = 20 + 4 + 2
 	// wantOctets is the cases of the capability this port has, which the one read of a string
 	// serves. They are run, and their number is asserted.
-	wantOctets = 484
+	wantOctets = 488
 	// wantNegative is the cases that state an option below 0, which this port's int holds and
 	// refuses: the contract's seven, run and not skipped.
 	wantNegative = 7

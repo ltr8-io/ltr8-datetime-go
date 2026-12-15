@@ -7,9 +7,10 @@ read of a duration or a period to a length and every value to bounds.
 `calendar.go` is the civil calendar in 64 bits. `scan.go` judges a text by the contract's order and
 answers a reason and an index, and allocates nothing. `date.go`, `offsettime.go`, `period.go`,
 `datetime.go` and `duration.go` hold the values and the reads, `write.go` the texts, `parser.go` the
-options and the parsers, and `errors.go` the refusals. It has no dependency: a text is a `string`,
-and the package never hands a read to the host's `time.Parse`, `time.ParseDuration` or `Format`
-(`README.md`, What the standard library reads).
+options and the parsers, and `errors.go` the refusals. It has one dependency, ltr8-unicode-units,
+which counts a length in code points: a text is a `string`, and the package never hands a read to
+the host's `time.Parse`, `time.ParseDuration` or `Format` (`README.md`, What the standard library
+reads).
 
 `README.md` is the account a consumer reads.
 
@@ -102,8 +103,8 @@ steps are the standards' `docs/port-setup.md`, Go, Release.
 
 ## Conventions
 
-- Go 1.26.0 and no dependency, for the tests too. No `unsafe` but in `guard_test.go`, and no
-  `reflect` outside the tests.
+- Go 1.26.0 and one dependency, ltr8-unicode-units, of the family, for the tests too. No `unsafe`
+  but in `guard_test.go`, and no `reflect` outside the tests.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no
   "no longer". An edit deletes the comments it makes untrue. A doc comment of the public surface is
   the one place a comment says what.
@@ -128,7 +129,7 @@ Each is easy to break silently; the test that holds it is named.
   types cannot hold (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE`
   and `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
   `TestDurationText`, and the texts that read past either range are cases that run. It has `octets`
-  and runs those 484, the 8 of a year that the form cannot write, and the 7 that state an option
+  and runs those 488, the 8 of a year that the form cannot write, and the 7 that state an option
   below 0. The counts are asserted, by family, by format and in all, and against the hub's README;
   the suite is at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and
   `hubDirectory` never skips (`TestAMissingSuiteFails`); what is skipped is what a declaration
@@ -150,17 +151,21 @@ Each is easy to break silently; the test that holds it is named.
   any length is judged at its eleventh octet, a time at the end of its fraction. An index counts
   octets (`TestHub`, the families `first-fault` and `choice-fraction-length`;
   `TestAFaultIsReadAtItsOwnIndexAlone`). Every reason has a text (`TestEveryReasonHasAText`).
-- **The length counts octets as the text is written, and is judged first**, from the length alone,
-  before any byte is read. The test maps memory that faults for every byte of the text, so a scan
-  before the judgement or a count that reads the text is a failed test and no crash
-  (`TestNoTextThatTheLengthRefusesIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`). It is built
-  for darwin and linux, and holds `unsafe`, which no other file may.
+- **The length counts code points as the text is written**, a character of any width and each
+  maximal subpart of octets that are no UTF-8 one each, by ltr8-unicode-units
+  (`TestTheLengthIsInCodePoints`, `FuzzRead`, `TestTheIndependentCountOfCodePoints`). It is judged
+  first, from the length in bytes alone where that settles it, a text of more than four times the
+  maximum or of fewer bytes than the least, and read only between. The test maps memory that faults
+  for every byte of such a text, so a scan before the judgement or a count that reads it is a failed
+  test and no crash (`TestNoTextThatTheLengthRefusesIsRead`,
+  `TestTheGuardedTextFaultsWhereItIsRead`). It is built for darwin and linux, and holds `unsafe`,
+  which no other file may.
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
-- **The default is 64 octets and the upper bound 512**, for a duration and a period, and one octet
-  more is refused (`TestTheDefaultAndTheUpperBound`). A `MinLength` alone raises no maximum, and a
-  0 is a number that a caller sets (`TestAZeroIsSet`). An option given at its default is stored as
-  unset, so two parsers of the same reading are `==`
+- **The default is 64 code points and the upper bound 512**, for a duration and a period, and one
+  code point more is refused (`TestTheDefaultAndTheUpperBound`). A `MinLength` alone raises no
+  maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`). An option given at its default
+  is stored as unset, so two parsers of the same reading are `==`
   (`TestParsersOfTheSameReadingAreEqual`).
 - **Options that admit nothing make no parser**, each message compared whole and each rule broken
   alone. The parser beside the error is the zero one (`TestOptions`,
@@ -216,8 +221,8 @@ Each is easy to break silently; the test that holds it is named.
   `TestWhatRowsScanReads`).
 - **What is written is read again** (`TestWhatIsWrittenIsReadAgain`, `FuzzRead`).
 - **The public surface is what `docs/surface.md` lists, and each name is documented**
-  (`TestThePublicSurface`), by kind as well (`TestTheKindOfEachName`). **There is no dependency**
-  (`TestNoDependency`).
+  (`TestThePublicSurface`), by kind as well (`TestTheKindOfEachName`). **The one dependency is
+  ltr8-unicode-units** (`TestNoDependency`).
 - **The README's examples are the example tests** (`TestReadmeExamplesAreRun`).
 - **No literal control character, and no prose line past 100 columns**
   (`TestNoLiteralControlCharacters`, `TestLinesAreWithin100Columns`). Every test that this file

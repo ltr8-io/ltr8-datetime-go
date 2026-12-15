@@ -16,3 +16,11 @@ port.
   64 octets by default and 512 at most, and every value to bounds, a fraction of some digits and a
   multiple. `Date`, `OffsetTime` and `Period` write and read as text, so `encoding/json` gives
   them as strings.
+- Changed: a duration's and a period's length limits, `MinLength` and `MaxLength`, count code
+  points of the text and no longer octets (`Refs ltr8-io/ltr8-datetime#30`). The defaults, 64, and
+  the upper bound, 512, are the same. A character of any width counts one, and so does each
+  maximal subpart of octets that are no UTF-8. A text of more than four times the maximum in
+  octets, or of fewer octets than the least, is still refused without a read of it; one between
+  is read as far as the count needs. The module requires `ltr8.io/unicode-units`, which counts the
+  length; it had no dependency. A refusal holds nothing of the text, as before, and a test now
+  holds that for the refusals of a length and of octets that are no UTF-8.

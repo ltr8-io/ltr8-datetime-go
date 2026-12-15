@@ -182,7 +182,8 @@ func TestErrorsHoldNoText(t *testing.T) {
 	var errs []error
 	read := func(err error) { errs = append(errs, err) }
 	for _, text := range []string{secret, "2026-02-3" + secret, "10:00:00" + secret, "PT" + secret, "P1Y" + secret, long,
-		"2026-01-01T10:00:00.12345678901" + secret} {
+		"2026-01-01T10:00:00.12345678901" + secret, "PT\xff\xfe\xed\xa0\x80", "2026-\u20ac\U0001f600",
+		strings.Repeat("\U0001f600", 70)} {
 		_, err := datetime.ParseDate(text)
 		read(err)
 		_, err = datetime.ParseOffsetTime(text)
@@ -193,6 +194,21 @@ func TestErrorsHoldNoText(t *testing.T) {
 		read(err)
 		_, err = datetime.ParsePeriod(text)
 		read(err)
+	}
+	// A length refused by an option, over characters of every width and octets that are no UTF-8.
+	for _, text := range []string{secret, strings.Repeat("\u20ac", 9), strings.Repeat("\xed\xa0\x80", 3)} {
+		du, _ := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(8), MinLength: new(2)})
+		_, err := du.Parse(text)
+		read(err)
+		pe, _ := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(40)})
+		_, err = pe.Parse(text)
+		read(err)
+		var p datetime.Period
+		read(p.UnmarshalText([]byte(text)))
+		var o datetime.OffsetTime
+		read(o.UnmarshalText([]byte(text)))
+		var dd datetime.Date
+		read(dd.UnmarshalText([]byte(text)))
 	}
 	d, _ := datetime.ParseDate("2026-01-01")
 	dp, _ := datetime.NewDateParser(datetime.DateOptions{Min: &d})
@@ -208,7 +224,7 @@ func TestErrorsHoldNoText(t *testing.T) {
 		}
 		for _, shown := range []string{err.Error(), fmt.Sprintf("%v", err), fmt.Sprintf("%+v", err), fmt.Sprintf("%#v", err),
 			fmt.Sprintf("%s", err), fmt.Sprintf("%q", err)} {
-			for _, part := range []string{"SECRET", "é", "2026", "10:00"} {
+			for _, part := range []string{"SECRET", "é", "2026", "10:00", "U+", "\u20ac", "\U0001f600", "\\x", "\xed", "\xff"} {
 				if strings.Contains(shown, part) {
 					t.Errorf("%q holds %q", shown, part)
 				}

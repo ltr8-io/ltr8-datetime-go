@@ -136,10 +136,11 @@ func (e *ParseError) Error() string {
 type Constraint string
 
 const (
-	// ConstraintMinLength: the text of a duration or a period holds fewer octets than MinLength.
+	// ConstraintMinLength: the text of a duration or a period holds fewer code points than
+	// MinLength.
 	ConstraintMinLength Constraint = "MinLength"
-	// ConstraintMaxLength: the text of a duration or a period holds more octets than MaxLength, or
-	// than 64 where MaxLength is not set.
+	// ConstraintMaxLength: the text of a duration or a period holds more code points than
+	// MaxLength, or than 64 where MaxLength is not set.
 	ConstraintMaxLength Constraint = "MaxLength"
 	// ConstraintFractionDigits: the fraction of seconds is not a whole number of 10^-n seconds.
 	ConstraintFractionDigits Constraint = "FractionDigits"
