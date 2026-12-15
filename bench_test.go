@@ -116,7 +116,7 @@ func BenchmarkValid(b *testing.B) {
 func BenchmarkTooLong(b *testing.B) {
 	wide := strings.Repeat("\U0001f600", 63) + "xyz"
 	for _, text := range []string{
-		"PT" + strings.Repeat("0", 63) + "S",  // 66 octets, the first that is counted
+		"PT" + strings.Repeat("0", 62) + "S",  // 65 octets, the first that is counted
 		"PT" + strings.Repeat("0", 253) + "S", // 256 octets, the last
 		"PT" + strings.Repeat("0", 254) + "S", // 257 octets, refused unread
 		"PT" + strings.Repeat("0", 1<<10) + "S",
