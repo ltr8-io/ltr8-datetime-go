@@ -91,7 +91,7 @@ func ExampleDateTimeText() {
 }
 
 func ExampleNewDurationParser() {
-	// The default length is 64 octets. A caller raises it, up to 512, with one option.
+	// The default length is 64 code points. A caller raises it, up to 512, with one option.
 	text := "PT" + strings.Repeat("0", 100) + "5S"
 	_, err := datetime.ParseDuration(text)
 	fmt.Println(err)
@@ -103,7 +103,7 @@ func ExampleNewDurationParser() {
 	d, err := parser.Parse(text)
 	fmt.Println(d, err)
 	// Output:
-	// datetime: the text is longer than MaxLength
+	// datetime: the text is longer than MaxLength, 64 code points
 	// 5s <nil>
 }
 

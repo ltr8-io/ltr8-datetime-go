@@ -92,11 +92,11 @@ func FuzzRead(f *testing.F) {
 		}
 		_, got := du.Parse(text)
 		switch {
-		case len(text) < low:
+		case codePointsOf(text) < low:
 			if c, ok := got.(*datetime.ConstraintError); !ok || c.Constraint != datetime.ConstraintMinLength {
 				t.Fatalf("%q: %v", text, got)
 			}
-		case len(text) > high:
+		case codePointsOf(text) > high:
 			if c, ok := got.(*datetime.ConstraintError); !ok || c.Constraint != datetime.ConstraintMaxLength {
 				t.Fatalf("%q: %v", text, got)
 			}

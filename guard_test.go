@@ -51,11 +51,14 @@ func refuses(t *testing.T, name string, f func()) {
 	f()
 }
 
-// The length is judged before any byte of the text is read. Every text here is of memory that
-// faults, so a scan before the judgement, or a count that reads the text, is a failed test and no
-// crash. A duration and a period are each refused as the length says, by the function, by the zero
-// parser and by a parser of options, at the default, below a least, past a maximum and past the
-// upper bound.
+// The length is judged before any byte of the text is read, where the text's length in bytes
+// settles it: a character is one to four bytes, so a text of more than four times the maximum is
+// more than the maximum in code points, and one of fewer bytes than the least is fewer than it in
+// code points. Only a text between, of 65 to 256 bytes by default, is read, as far as the count
+// needs. Every text here is of memory that faults, so a scan before the judgement, or a count of a
+// text that the length settles, is a failed test and no crash. A duration and a period are each
+// refused as the length says, by the function, by the zero parser and by a parser of options, at
+// the default, below a least, past a maximum and past the upper bound.
 func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 	debug.SetPanicOnFault(true)
 	t.Cleanup(func() { debug.SetPanicOnFault(false) })
@@ -66,11 +69,11 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 		plain      bool // The functions and the zero parser answer alike.
 		constraint datetime.Constraint
 	}{
-		{"past the default", 65, nil, nil, true, datetime.ConstraintMaxLength},
+		{"past the default", 257, nil, nil, true, datetime.ConstraintMaxLength},
 		{"far past the default", 1 << 24, nil, nil, true, datetime.ConstraintMaxLength},
-		{"past a maximum", 9, nil, new(8), false, datetime.ConstraintMaxLength},
-		{"past the upper bound", 513, nil, new(512), false, datetime.ConstraintMaxLength},
-		{"past the default, a least set", 65, new(8), nil, false, datetime.ConstraintMaxLength},
+		{"past a maximum", 33, nil, new(8), false, datetime.ConstraintMaxLength},
+		{"past the upper bound", 2049, nil, new(512), false, datetime.ConstraintMaxLength},
+		{"past the default, a least set", 257, new(8), nil, false, datetime.ConstraintMaxLength},
 		{"below a least", 7, new(8), new(64), false, datetime.ConstraintMinLength},
 		{"below a least, of one", 1, new(2), nil, false, datetime.ConstraintMinLength},
 	} {

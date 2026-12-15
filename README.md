@@ -238,8 +238,8 @@ writes one.
 
 | Option | Formats | Admits |
 |---|---|---|
-| `MinLength` | duration, period | a text of at least this many octets, 0 or more |
-| `MaxLength` | duration, period | a text of at most this many octets, 1 to 512, 64 where unset |
+| `MinLength` | duration, period | a text of at least this many code points, 0 or more |
+| `MaxLength` | duration, period | a text of at most this many code points, 1 to 512, 64 where unset |
 | `FractionDigits` | time, date-time, duration | a fraction of at most this many digits, 0 to 9; trailing zeros do not count |
 | `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax` | all five | the value at or past a bound, or strictly past it; one of each side at most, and the lower bound not after the upper, and below it where either is exclusive |
 | `MultipleOf` | duration, period | a magnitude that is a whole multiple of this, which is above 0 |
@@ -250,9 +250,9 @@ date-time by its instant, so that `10:00:00Z` and `11:00:00+01:00` are one bound
 is a `time.Time`; its monotonic clock reading, which a bound made by `time.Now` holds, is ignored.
 
 **The parser beside an error of options is the zero parser**, which is also what the function of no
-option uses: any value, and 64 octets for a duration or a period. A caller who ignores the error has
-no option at all. A refusal by an option is a `*ConstraintError` whose `Constraint` is that option's
-name, and the parser's `Violation` answers which option a value breaks.
+option uses: any value, and 64 code points for a duration or a period. A caller who ignores the
+error has no option at all. A refusal by an option is a `*ConstraintError` whose `Constraint` is
+that option's name, and the parser's `Violation` answers which option a value breaks.
 
 ```go
 earliest, _ := datetime.NewDate(2026, 1, 1)
@@ -270,7 +270,7 @@ fmt.Println(d, err)
 ```
 
 ```go
-// The default length is 64 octets. A caller raises it, up to 512, with one option.
+// The default length is 64 code points. A caller raises it, up to 512, with one option.
 text := "PT" + strings.Repeat("0", 100) + "5S"
 _, err := datetime.ParseDuration(text)
 fmt.Println(err)
@@ -282,7 +282,7 @@ if err != nil {
 d, err := parser.Parse(text)
 fmt.Println(d, err)
 // Output:
-// datetime: the text is longer than MaxLength
+// datetime: the text is longer than MaxLength, 64 code points
 // 5s <nil>
 ```
 
@@ -290,17 +290,20 @@ fmt.Println(d, err)
 
 | | Default | Upper bound |
 |---|---|---|
-| A duration or a period | 64 octets | 512 octets |
+| A duration or a period | 64 code points | 512 code points |
 | A date, a time, a date-time | none: the form is judged to its end | none |
 
-A length is of the octets of the text as it is written. The standards bound none of these: the
-limits are the library's, by the rule that the default covers the usual 80%, the next 18% takes a
-developer's explicit choice, and the last 2% is work for a parser of one's own. A duration that is
-read has a text of at most 27 octets when it is written, so a longer one is led by zeros. A caller
-raises the default to the upper bound, 512 octets, with `MaxLength`, as the first example above
-does. **No text past the bound is read, and none past the default without that choice.** The length
-is judged before any octet is read: a text that is too long is refused for its length with a
-`*ConstraintError`, whatever else is wrong with it.
+A length is of the code points of the text as it is written: a character counts one however many
+octets it takes, and so does each maximal subpart of octets that are no UTF-8. The count is
+ltr8-unicode-units'. The standards bound none of these: the limits are the library's, by the rule
+that the default covers the usual 80%, the next 18% takes a developer's explicit choice, and the
+last 2% is work for a parser of one's own. A duration that is read has a text of at most 27 code
+points when it is written, so a longer one is led by zeros. A caller raises the default to the upper
+bound, 512 code points, with `MaxLength`, as the first example above does. **No text past the bound
+is read, and none past the default without that choice.** The length is judged before any octet is
+read where the text's length in bytes settles it, a text of more than four times the maximum in
+bytes or of fewer bytes than the least, and read only as far as the count needs between: a text that
+is too long is refused for its length with a `*ConstraintError`, whatever else is wrong with it.
 
 **A writer is not limited.** `DurationText` and `Period.String` write what a value holds, and
 nothing about their length. A date, a time and a date-time are read by their form and their form
@@ -327,11 +330,12 @@ as a field, an element of a slice and a value of a map. A `Date` is also the key
 - `MarshalText` gives the text. A `Date` with a year outside 0000 to 9999 has none, and is refused
   with a `*TextError`, so a field that may hold one is a pointer or a `string`.
 - `UnmarshalText` reads exactly as `ParseDate`, `ParseOffsetTime` and `ParsePeriod` do, under the
-  default length. It judges the length before it copies or reads any octet and keeps nothing of
-  the octets. A refusal is the same `*ParseError` or `*ConstraintError`, and leaves the receiver as
-  it was. No period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so
-  `UnmarshalText` reads every one back. A text of more than 64 octets, which a parser with a raised
-  `MaxLength` reads, is one of leading zeros, and a field that may hold one is a `string`.
+  default length. It refuses a text of more than 256 octets, the default's four times, without a
+  read of it, counts one of 65 to 256, copies none and keeps nothing of the octets. A refusal is the
+  same `*ParseError` or `*ConstraintError`, and leaves the receiver as it was. No period that
+  `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText` reads every
+  one back. A text of more than 64 code points, which a parser with a raised `MaxLength` reads, is
+  one of leading zeros, and a field that may hold one is a `string`.
 - A JSON `null` is no text, and `encoding/json` leaves the field as it was without calling it.
 - `encoding/json` turns a lone surrogate, and an octet that is no UTF-8, into U+FFFD before it
   gives the text over, and no text read holds that character, so the read refuses it.
@@ -406,16 +410,20 @@ alone.
 | `ParseDateTime` | 35 octets, `+01:00` | 42 ns | none |
 | `ParseDateTime` | 35 octets, `+05:30`: a location of its own | 77 ns | 160 B, 3 times |
 | `ParseDuration` | `P1DT2H3M4.123456789S` | 29 ns | none |
-| `ParseDuration`, `ParsePeriod` | 64 octets, the most that the default reads | 76 ns | none |
-| `ValidDuration`, `ValidPeriod` | 64 octets, refused at the last | 71 ns | none |
-| `ValidDuration` | a text past the length, any to 1 MiB | 2.2 ns | none |
+| `ParseDuration`, `ParsePeriod` | 64 code points, the most that the default reads | 81 ns | none |
+| `ValidDuration`, `ValidPeriod` | 64 code points, refused at the last | 74 ns | none |
+| `ValidDuration` | a text of 65 to 256 octets of ASCII, past the length: counted in code points | 39 ns | none |
+| `ValidDuration` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 394 ns | none |
+| `ValidDuration` | the same at `MaxLength` 512: 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
+| `ValidDuration` | a text of more than 256 octets, any to 1 MiB, refused unread | 5 ns | none |
 | `ValidOffsetTime` | a fraction of 1 KiB, refused | 0.59 us | none |
 | `ValidOffsetTime`, `ValidDateTime` | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
 | `Date.String` | | 15 ns | 16 B, once |
 | `DateTimeText` | | 40 ns | 48 B, once |
 | `time.Parse(time.RFC3339Nano)` | 35 octets | 100 ns | 160 B, 3 times |
 
-A refused date reads 11 octets at the most, and a refused duration or period 64. **A time and a
+A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where
+its length is past the default and not yet more than four times it. **A time and a
 date-time have no length to judge first, and the dearest text of them is a long fraction:** the form
 is judged to its end before the length of the fraction is, since a fault of the form is earlier in
 the contract's order, so `10:00:00.` and a million nines and a `Z` is read to its last digit, for a
@@ -428,7 +436,8 @@ A `Date` is 16 octets on a platform whose `int` has 64 bits and 12 on one that h
 
 ## Requirements
 
-Go 1.26 or later, and nothing else: the package uses the standard library alone.
+Go 1.26 or later, and one dependency, `ltr8.io/unicode-units`, of the same family, which counts a
+text in code points. The package uses nothing else outside the standard library.
 
 ## Building
 

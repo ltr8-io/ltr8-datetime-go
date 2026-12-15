@@ -136,10 +136,11 @@ func (e *ParseError) Error() string {
 type Constraint string
 
 const (
-	// ConstraintMinLength: the text of a duration or a period holds fewer octets than MinLength.
+	// ConstraintMinLength: the text of a duration or a period holds fewer code points than
+	// MinLength.
 	ConstraintMinLength Constraint = "MinLength"
-	// ConstraintMaxLength: the text of a duration or a period holds more octets than MaxLength, or
-	// than 64 where MaxLength is not set.
+	// ConstraintMaxLength: the text of a duration or a period holds more code points than
+	// MaxLength, or than 64 where MaxLength is not set.
 	ConstraintMaxLength Constraint = "MaxLength"
 	// ConstraintFractionDigits: the fraction of seconds is not a whole number of 10^-n seconds.
 	ConstraintFractionDigits Constraint = "FractionDigits"
@@ -157,22 +158,28 @@ const (
 )
 
 // A ConstraintError is the refusal of a text, or of a value read from one, by an option. The
-// refusal of a length is of the text, judged before any byte of it is read, so the text may be
-// of the format or not. The error holds nothing of the text and no value, so it is safe to log: a
-// caller who wants the value that an option refused reads the text with no option on the value,
-// and asks the parser's Violation which option it breaks.
+// refusal of a length is of the text, judged before the text is read as a duration or a period, so
+// the text may be of the format or not. A text of more than four times the maximum in octets, or of
+// fewer octets than the least, is refused unread, and one between is counted in code points. The
+// error holds nothing of the text and no value, so it is safe to log: a caller who wants the value
+// that an option refused reads the text with no option on the value, and asks the parser's
+// Violation which option it breaks.
 type ConstraintError struct {
 	// Constraint is the option that is broken.
 	Constraint Constraint
+
+	// limit is the MinLength or the MaxLength a text broke, which is the caller's own argument,
+	// and 0 for any other option. Only Error reads it.
+	limit int
 }
 
 // Error names the option that is broken.
 func (e *ConstraintError) Error() string {
 	switch e.Constraint {
 	case ConstraintMinLength:
-		return "datetime: the text is shorter than MinLength"
+		return e.lengthMessage("shorter", "MinLength")
 	case ConstraintMaxLength:
-		return "datetime: the text is longer than MaxLength"
+		return e.lengthMessage("longer", "MaxLength")
 	case ConstraintFractionDigits:
 		return "datetime: the fraction is not a whole number of units of 10^-n seconds, n being FractionDigits"
 	case ConstraintMin:
@@ -265,4 +272,14 @@ type RangeError struct {
 // Error names the field, and quotes none of the numbers.
 func (e *RangeError) Error() string {
 	return "datetime: the " + string(e.Field) + " is outside what it can be"
+}
+
+// lengthMessage says which limit of length the text broke, and the limit in code points, which is
+// the caller's own argument or the default. An error made without one says the option alone.
+func (e *ConstraintError) lengthMessage(than, option string) string {
+	message := "datetime: the text is " + than + " than " + option
+	if e.limit > 0 {
+		message += ", " + strconv.Itoa(e.limit) + " code points"
+	}
+	return message
 }
