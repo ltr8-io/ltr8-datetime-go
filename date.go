@@ -1,0 +1,214 @@
+package datetime
+
+import (
+	"strconv"
+	"time"
+)
+
+// The years that a Date holds are those of which a time.Time holds every day, in any offset: the
+// first and the last year of its range are held in part, and no Date is made of them.
+const (
+	minYear = -292277022656
+	maxYear = 292277026595
+)
+
+// A Date is a calendar date of the proleptic Gregorian calendar: a year of any sign within the
+// range that a time.Time holds, a month and a day. It is RFC 3339 section 5.6's full-date, which
+// writes the years 0000 to 9999.
+//
+// The zero Date is 0000-01-01, so that no Date is one that does not exist. A Date holds no time
+// zone, and none of its values changes. == compares what was written, and the order, which agrees
+// with it, is [Date.Compare]. Year, month and day are held as one less than their value, so that
+// the zero value is a date.
+type Date struct {
+	year  int64
+	month uint8 // 0 to 11
+	day   uint8 // 0 to 30
+}
+
+// NewDate makes the Date of a year, a month 1 to 12 and a day 1 to the length of the month. The
+// year is within -292277022656 and 292277026595, which time.Time holds with room to spare in any
+// offset, and the calendar is the proleptic Gregorian one, whose year 0 is a leap year. Fields
+// that make no date are refused with a [*RangeError] that names the first of them.
+func NewDate(year int64, month, day int) (Date, error) {
+	switch {
+	case year < minYear || year > maxYear:
+		return Date{}, &RangeError{Field: "year"}
+	case month < 1 || month > 12:
+		return Date{}, &RangeError{Field: "month"}
+	case day < 1 || day > daysIn(year, month):
+		return Date{}, &RangeError{Field: "day"}
+	}
+	return Date{year: year, month: uint8(month - 1), day: uint8(day - 1)}, nil
+}
+
+// DateOf is the date of a time.Time in its own offset, which is not the date at UTC. It refuses
+// only a time in the first or the last year that a time.Time holds, whose days a Date does not
+// all hold, with a [*RangeError].
+func DateOf(t time.Time) (Date, error) {
+	year, month, day, _, _, _, _, _ := civilOf(t)
+	return NewDate(year, month, day)
+}
+
+// civilOf is the fields of a time.Time in its own offset, in 64 bits: time.Time.Year answers an
+// int, which wraps on a platform whose int has 32.
+func civilOf(t time.Time) (year int64, month, day, hour, minute, second, nanosecond, offset int) {
+	_, offset = t.Zone()
+	unix := t.Unix()
+	// Split before the offset is added, so that nothing wraps at the end of the range.
+	days := floorDiv(unix, 86400)
+	rest := int(floorMod(unix, 86400)) + offset
+	switch {
+	case rest < 0:
+		days--
+		rest += 86400
+	case rest >= 86400:
+		days++
+		rest -= 86400
+	}
+	year, month, day = civilFromDays(days)
+	return year, month, day, rest / 3600, rest % 3600 / 60, rest % 60, t.Nanosecond(), offset
+}
+
+// Year is the year, which is negative before year 0.
+func (d Date) Year() int64 { return d.year }
+
+// Month is the month, 1 to 12.
+func (d Date) Month() int { return int(d.month) + 1 }
+
+// Day is the day of the month, 1 to 31.
+func (d Date) Day() int { return int(d.day) + 1 }
+
+// Compare is -1 where d is before other, 0 where they are the same date and 1 where d is after.
+func (d Date) Compare(other Date) int {
+	switch {
+	case d.year != other.year:
+		if d.year < other.year {
+			return -1
+		}
+		return 1
+	case d.month != other.month:
+		if d.month < other.month {
+			return -1
+		}
+		return 1
+	case d.day != other.day:
+		if d.day < other.day {
+			return -1
+		}
+		return 1
+	}
+	return 0
+}
+
+// In is the midnight that begins the date in a location, as time.Date gives it: where a change of
+// daylight saving time skips midnight, the time that time.Date documents. It panics for a nil
+// location, as time.Date does.
+func (d Date) In(location *time.Location) time.Time {
+	if location == nil {
+		panic("datetime: Date.In of a nil location")
+	}
+	const direct = 1 << 30
+	if -direct < d.year && d.year < direct {
+		return time.Date(int(d.year), time.Month(d.Month()), d.Day(), 0, 0, 0, 0, location)
+	}
+	// The calendar repeats every 400 years, in the days of the week as well. The date is read as
+	// one of those years, and then moved by whole cycles, so that nothing is held in an int of 32
+	// bits, and the rules of the zone, which are of the calendar, repeat with it.
+	const cycleYears, cycleSeconds = 400, 146097 * 86400
+	residue := 2000 + floorMod(d.year-2000, cycleYears)
+	cycles := (d.year - residue) / cycleYears
+	t := time.Date(int(residue), time.Month(d.Month()), d.Day(), 0, 0, 0, 0, location)
+	return time.Unix(t.Unix()+cycles*cycleSeconds, 0).In(location)
+}
+
+// Text is the date as RFC 3339 section 5.6 writes a full-date, YYYY-MM-DD. A year outside 0000 to
+// 9999 has no text, and is refused with a [*TextError] of [TextReasonYear].
+func (d Date) Text() (string, error) {
+	if d.year < 0 || d.year > 9999 {
+		return "", &TextError{Reason: TextReasonYear}
+	}
+	var buf [10]byte
+	return string(appendDate(buf[:0], int(d.year), d.Month(), d.Day())), nil
+}
+
+// String is the text of the date where it has one. Another is the year with a sign and at least
+// four digits, as ISO 8601's expanded form writes it, which is no RFC 3339 text: "-0005-01-01" and
+// "+10000-01-01".
+func (d Date) String() string {
+	if s, err := d.Text(); err == nil {
+		return s
+	}
+	var buf [40]byte
+	b := buf[:0]
+	year := d.year
+	if year < 0 {
+		b = append(b, '-')
+	} else {
+		b = append(b, '+')
+	}
+	digits := strconv.AppendUint(nil, magnitude64(year), 10)
+	for i := len(digits); i < 4; i++ {
+		b = append(b, '0')
+	}
+	b = append(b, digits...)
+	b = append(b, '-')
+	b = append2(b, d.Month())
+	b = append(b, '-')
+	b = append2(b, d.Day())
+	return string(b)
+}
+
+func magnitude64(v int64) uint64 {
+	if v < 0 {
+		return -uint64(v)
+	}
+	return uint64(v)
+}
+
+// MarshalText writes the date as [Date.Text] does, so that encoding/json writes a Date as a
+// string. A year outside 0000 to 9999 is refused with a [*TextError].
+func (d Date) MarshalText() ([]byte, error) {
+	s, err := d.Text()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(s), nil
+}
+
+// UnmarshalText reads a date as [ParseDate] does. It judges the octets where they are, and never
+// copies them. A refusal leaves the Date as it was. encoding/json hands it the text after it has
+// replaced a lone surrogate or an octet that is no UTF-8 with U+FFFD, which is refused as any
+// character beyond ASCII is.
+func (d *Date) UnmarshalText(octets []byte) error {
+	v, err := parseDate(octets)
+	if err != nil {
+		return err
+	}
+	*d = v
+	return nil
+}
+
+func parseDate[T text](s T) (Date, error) {
+	f, reason, index := scanFields(s, kindDate)
+	if reason != "" {
+		return Date{}, &ParseError{Reason: reason, Index: index, what: whatDate}
+	}
+	return Date{year: int64(f.year), month: uint8(f.month - 1), day: uint8(f.day - 1)}, nil
+}
+
+// ParseDate reads a date as RFC 3339 section 5.6 writes a full-date: four digits, "-", two digits,
+// "-", two digits, with the day that the month has in the proleptic Gregorian calendar, whose year
+// 0000 is a leap year. A refusal is a [*ParseError] and the Date beside it is the zero one.
+//
+// The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
+// them. A character beyond ASCII is refused where it stands. No more than 11 octets are read,
+// whatever the length of the text.
+func ParseDate(text string) (Date, error) { return parseDate(text) }
+
+// ValidDate reports whether [ParseDate] reads text. It allocates nothing, for a text that is
+// refused as for one that is read.
+func ValidDate(text string) bool {
+	_, reason, _ := scanFields(text, kindDate)
+	return reason == ""
+}
