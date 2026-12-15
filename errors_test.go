@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // A message is compared whole, for each reason and each constraint, and quotes none of the text.

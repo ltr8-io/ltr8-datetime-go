@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // The surface is what the hub's docs/surface.md lists for the Go and nothing more: what is public
@@ -177,7 +177,7 @@ func TestNoDependency(t *testing.T) {
 		for _, spec := range file.Imports {
 			path, _ := strconv.Unquote(spec.Path.Value)
 			first, _, _ := strings.Cut(path, "/")
-			if strings.Contains(first, ".") && path != "github.com/ltr8-io/ltr8-datetime-go" {
+			if strings.Contains(first, ".") && path != "ltr8.io/datetime" {
 				t.Errorf("%s imports %s", name, path)
 			}
 			if path == "unsafe" && name != "guard_test.go" || path == "reflect" && !strings.HasSuffix(name, "_test.go") {
@@ -254,7 +254,7 @@ var (
 // that are a pointer's, the fields of each struct exactly, none embedded, UnknownOffset a function
 // and no variable that a caller can assign to, and a read that answers its own error unwrapped.
 func TestTheKindOfEachName(t *testing.T) {
-	const path = "github.com/ltr8-io/ltr8-datetime-go"
+	const path = "ltr8.io/datetime"
 	for _, tc := range []struct {
 		typ  reflect.Type
 		kind reflect.Kind

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 func ExampleParseDate() {

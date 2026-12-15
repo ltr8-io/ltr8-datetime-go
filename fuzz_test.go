@@ -3,7 +3,7 @@ package datetime_test
 import (
 	"testing"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // FuzzRead asks every read of any bytes, holds the answers to the second reading and to each other,

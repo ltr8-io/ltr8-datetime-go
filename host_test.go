@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	datetime "github.com/ltr8-io/ltr8-datetime-go"
+	datetime "ltr8.io/datetime"
 )
 
 // hostCounts asks the host's own reads of the texts of the suite that have no option and no
