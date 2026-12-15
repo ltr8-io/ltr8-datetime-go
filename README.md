@@ -216,6 +216,8 @@ meets.
 | `MAGNITUDE` | duration | more than 2^63 - 1 nanoseconds |
 | `MONTHS_RANGE` | period | months outside -2^31 to 2^31 - 1 |
 
+A minor version may add a reason; a caller that matches every reason keeps a default arm.
+
 The message of an error says what is wrong and where, and **quotes none of the text**. The error
 holds no text and no value, so it is safe to log, and printing it with `%+v` or `%#v` shows none.
 The Java and TypeScript ports hand a caller the value of a refusal by an option; the Rust, as this
