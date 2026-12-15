@@ -126,8 +126,7 @@ func digitsOf(fractionDigits *int) (int8, error) {
 	}
 	if *fractionDigits == 9 {
 		// A nanosecond is the finest that is read, so nine digits hold nothing back and are stored
-		// as
-		// unset, so that two parsers of the same reading are ==.
+		// as unset, so that two parsers of the same reading are ==.
 		return 0, nil
 	}
 	return int8(*fractionDigits) + 1, nil

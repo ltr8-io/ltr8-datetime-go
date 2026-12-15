@@ -16,8 +16,8 @@ const (
 
 // A Date is a calendar date of the proleptic Gregorian calendar: a year of any sign within the
 // range in which a time.Time answers the date back, a month and a day. It is RFC 3339 section 5.6's
-// full-date, which
-// writes the years 0000 to 9999.
+// full-date, which writes the years 0000 to 9999. A Date past that range can exist: [DateOf] of a
+// time.Time past it gives what the host gives, which [NewDate] refuses.
 //
 // The zero Date is 0000-01-01, so that no Date is one that does not exist. A Date holds no time
 // zone, and none of its values changes. == compares what was written, and the order, which agrees

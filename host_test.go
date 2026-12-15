@@ -24,8 +24,8 @@ type hostCounts struct {
 	takenWeRefuseExamples []string
 }
 
-// suiteTexts are the distinct texts of the suite's cases of a format that state no option, and that
-// are no octets that are no text and no lone surrogate.
+// suiteTexts are the distinct texts of the cases of a format that hold input and state no option.
+// Every octets case and every case of a lone surrogate is left out.
 func suiteTexts(t *testing.T, format string) (accepted, refused []string) {
 	t.Helper()
 	cases, err := readSuite(hubDirectory(t, hubName, hubVariable), formats)

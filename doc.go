@@ -18,9 +18,8 @@
 // The offset "-00:00" of RFC 3339 section 4.3 as it was first published, where UTC is known and the
 // local offset is not (RFC 9557 section 2.2 replaces that text, and ltr8-io/ltr8-datetime#24 holds
 // the answer), is held by a [time.Time] as its location, [UnknownOffset]. The library never hands a
-// text to the
-// standard library's time.Parse, time.ParseDuration or Format, which read and write what the
-// standards do not. The README names the differences.
+// text to the standard library's time.Parse, time.ParseDuration or Format, which read and write
+// what the standards do not. The README names the differences.
 //
 // A text is a string, which holds any bytes, and an index counts bytes. One read serves a text and
 // its octets: every text read is ASCII, and the first character beyond it is refused where it

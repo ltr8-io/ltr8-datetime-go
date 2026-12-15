@@ -8,8 +8,7 @@ package datetime
 // RFC 3339 as it was first published (section 4.3) gives the offset "-00:00" a meaning of its own:
 // UTC is known, and the local offset is not. RFC 9557 section 2.2 replaces that text; see
 // ltr8-io/ltr8-datetime#24. An OffsetTime holds that it was written, which
-// [OffsetTime.UnknownOffset] says,
-// and writes it so. The offset is then 0.
+// [OffsetTime.UnknownOffset] says, and writes it so. The offset is then 0.
 //
 // The zero OffsetTime is 00:00:00Z. None of its values changes. == compares the fields as they
 // were written, and 10:00:00Z and 11:00:00+01:00, which are one time of day at UTC, are two
@@ -27,8 +26,7 @@ type OffsetTime struct {
 // nanosecond 0 to 999,999,999 and an offset in minutes from -1439 to 1439. A leap second, 60, is
 // refused, as the library refuses it. unknownOffset is the offset -00:00 of RFC 3339 as first
 // published (section 4.3), and the offset must then be 0. A field that is outside what it can be is
-// refused with a
-// [*RangeError] that names the first of them.
+// refused with a [*RangeError] that names the first of them.
 func NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) (OffsetTime, error) {
 	switch {
 	case hour < 0 || hour > 23:
@@ -65,8 +63,7 @@ func (t OffsetTime) Nanosecond() int { return int(t.nanosecond) }
 func (t OffsetTime) OffsetMinutes() int { return int(t.offset) }
 
 // UnknownOffset reports whether the offset is the "-00:00" of RFC 3339 as first published (section
-// 4.3; RFC 9557 section 2.2
-// replaces it).
+// 4.3; RFC 9557 section 2.2 replaces it).
 func (t OffsetTime) UnknownOffset() bool { return t.unknown }
 
 // utcOfDay is the time of day at UTC in nanoseconds: the offset as written taken from it, modulo a

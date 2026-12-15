@@ -119,9 +119,10 @@ location of its own, which costs three allocations.
 
 RFC 3339's `-00:00` is held by a `time.Time` as its location, `UnknownOffset()`, which a caller
 knows by its pointer. It is a function and not a variable, as `time.UTC` is a variable that a caller
-can assign to and this cannot be. Add, AddDate, Round and Truncate keep the location. `UTC`,
-`Local` and `In`, and `time.Unix`, give another, and so does marshalling to JSON or binary: the mark
-is lost, as the host's own methods lose it.
+can assign to and this cannot be. The `Location` it points to can still be overwritten through the
+pointer, as the one of `time.UTC` can, and nothing here prevents it. Add, AddDate, Round and
+Truncate keep the location. `UTC`, `Local` and `In`, and `time.Unix`, give another, and so does
+marshalling to JSON or binary: the mark is lost, as the host's own methods lose it.
 
 ```go
 t, err := datetime.ParseDateTime("1996-12-19T16:39:57-08:00")
@@ -217,10 +218,11 @@ meets.
 
 The message of an error says what is wrong and where, and **quotes none of the text**. The error
 holds no text and no value, so it is safe to log, and printing it with `%+v` or `%#v` shows none.
-The Java and TypeScript ports hand a caller the value of a refusal by an option; this port's error
-holds nothing but the reason or the option, and a caller who wants the value reads the text with no
-option on the value and asks `Violation` which option it breaks. An empty text is `END` at 0, and a
-duration or a period that is `P` alone is `EMPTY` at 1, as is a `PT` that no component follows.
+The Java and TypeScript ports hand a caller the value of a refusal by an option; the Rust, as this
+port, holds none, and this port's error holds nothing but the reason or the option, and a caller who
+wants the value reads the text with no option on the value and asks `Violation` which option it
+breaks. An empty text is `END` at 0, and a duration or a period that is `P` alone is `EMPTY` at 1,
+as is a `PT` that no component follows.
 
 `ValidDate`, `ValidOffsetTime`, `ValidDateTime`, `ValidDuration` and `ValidPeriod` answer whether a
 text is read, and allocate nothing, for a text refused as for one read.
@@ -365,9 +367,9 @@ fmt.Println(err)
 ### What the standard library reads
 
 The standard library reads and writes some of these forms, and the library never hands a text to it.
-Each claim is run by `host_test.go`, at Go 1.27.5, over the hub's suite: the 134 date-times read and
-the 405 refused that hold no option and no octet beyond UTF-8, the 259 dates and the 423 refused,
-and the 84 durations and the 528 refused.
+Each claim is run by `host_test.go`, at Go 1.27.5, over the distinct texts of the hub's cases that
+hold `input` and state no option: the 134 date-times read and the 405 refused, the 259 dates and the
+423 refused, and the 84 durations and the 528 refused.
 
 - `time.Parse(time.RFC3339Nano, text)` takes **9 of the 405 date-times that are refused**: a
   fraction of ten digits or more, a comma for the point, and an hour of one digit. It refuses **5
