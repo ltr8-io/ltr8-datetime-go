@@ -159,7 +159,9 @@ Each is easy to break silently; the test that holds it is named.
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
 - **The default is 64 octets and the upper bound 512**, for a duration and a period, and one octet
   more is refused (`TestTheDefaultAndTheUpperBound`). A `MinLength` alone raises no maximum, and a
-  0 is a number that a caller sets (`TestAZeroIsSet`).
+  0 is a number that a caller sets (`TestAZeroIsSet`). An option given at its default is stored as
+  unset, so two parsers of the same reading are `==`
+  (`TestParsersOfTheSameReadingAreEqual`).
 - **Options that admit nothing make no parser**, each message compared whole and each rule broken
   alone. The parser beside the error is the zero one (`TestOptions`,
   `TestTheParserBesideARefusalIsTheZeroOne`). A parser keeps none of the caller's pointers
@@ -174,9 +176,13 @@ Each is easy to break silently; the test that holds it is named.
   and `==` compares what was written (`TestValuesAreImmutableAndHashAlike`, `TestTheZeroValues`,
   `TestTheTypesHaveNoExportedField`, `TestTheSizeOfAValue`). The order is `Compare`
   (`TestOrder`).
-- **A date in a year outside what a `time.Time` holds in every offset is not made**, and the
-  calendar is 64 bits: the calendar of the tests agrees with the host's where the host is right
-  (`TestNewDate`, `TestNewOffsetTime`, `TestDateOf`, `TestDateIn`,
+- **A date in a year in which a `time.Time` does not answer the date back is not made**, and the
+  calendar is 64 bits: `In` is `time.Date` for a year an `int` holds, and the offset at the
+  instant for one it does not, never a shift by cycles, which a zone's local mean time breaks.
+  `DateOf` refuses nothing and gives what `Date` gives. The calendar of the tests agrees with the
+  host's where the host is right (`TestNewDate`, `TestNewOffsetTime`, `TestDateOf`, `TestDateIn`,
+  `TestDateOrderMatchesTime`, `TestInByOffsetsIsTimeDate`,
+  `TestInByOffsetsAtATransition`,
   `TestTheCalendarOfTheTestsAgreesWithTheHosts`, `TestCivilOfAtBothEndsOfTheRange`,
   `TestTwoDateTimesFurtherApartThan64BitsOfNanoseconds`).
 - **A `time.Time` is written only where the form can write it**: a year, an offset of 24 hours or
@@ -189,6 +195,7 @@ Each is easy to break silently; the test that holds it is named.
   U+FFFD, which `encoding/json` makes of a lone surrogate or an octet that is no UTF-8, refused
   (`TestJSONOfAField`, `TestJSONOfAMapValue`, `TestJSONOfTheZeroValue`, `TestJSONNull`,
   `TestUnmarshalTextRefusalsLeaveTheReceiver`, `TestUnmarshalTextReadsToTheDefault`,
+  `TestNoPeriodIsWrittenLongerThanItIsRead`,
   `TestUnmarshalTextReadsInPlace`, `TestUnmarshalTextKeepsNothing`, `TestJSONOfWhatIsNoUnicode`,
   `TestUnmarshalTextOfANonString`). `encoding/json/v2`, from Go 1.27, answers otherwise in three
   places, and refuses a `time.Duration` (`TestJSONV2`, `TestJSONV2OfTheHostsTypes`).

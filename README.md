@@ -18,8 +18,10 @@ Each form is credited to the standard that has it:
 
 The sign of a duration, its fraction and a component left out between two others (`PT1H1S`) are
 XML Schema's, and RFC 3339 Appendix A has none of the three. The week, which stands alone (`P2W`),
-is RFC 3339's, and XML Schema has none. RFC 3339 section 4.3 gives the offset `-00:00` the meaning
-that UTC is known and the local offset is not, and the library keeps that.
+is RFC 3339's, and XML Schema has none. RFC 3339 as first published (section 4.3) gives the offset
+`-00:00` the meaning that UTC is known and the local offset is not, and the library keeps that.
+RFC 9557 section 2.2 replaces that text, so that `Z` means the local offset is not known; how the
+ports answer is the hub's issue ltr8-io/ltr8-datetime#24.
 
 It is the Go port of the ltr8-datetime project, one library in several languages, whose hub is
 [ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). The documentation of the ltr8
@@ -62,8 +64,8 @@ A `Date` is a calendar date of the proleptic Gregorian calendar: a year, which i
 may be negative, a month 1 to 12 and a day. It holds no time zone, and none of its values changes.
 The zero `Date` is `0000-01-01`, so that no `Date` is one that does not exist. `==` compares what
 was written, and `Compare` is the order. `NewDate` makes one of fields and refuses fields that make
-no date with a `*RangeError`; `DateOf` is the date of a `time.Time` in its own offset; `In` is the
-midnight that begins a date in a location.
+no date with a `*RangeError`; `DateOf` is the date of a `time.Time` in its own offset and refuses
+nothing; `In` is the midnight that begins a date in a location.
 
 ```go
 d, err := datetime.ParseDate("2026-05-17")
@@ -81,10 +83,12 @@ if errors.As(err, &refusal) {
 
 The standard library has no type for a date: a `time.Time` is an instant.
 
-The years of a `Date` are -292277022656 to 292277026595, those of which a `time.Time` holds every
-day, and a year outside 0000 to 9999 is held and has no text: `Text` refuses it with a `*TextError`
-of `YEAR`, and `String`, which is for printing, writes the year with a sign (`-0001-01-01`,
-`+10000-01-01`). The text of a date read is that of the text.
+The years of a `Date` are -292277022399 to 292277024626, those in which `In` gives a `time.Time`
+whose `Date` method gives the date back and whose order is the date's. Past them the host's own
+fields wrap, and `DateOf` of such a `time.Time` gives what `Date` gives. A year outside 0000 to 9999
+is held and has no text: `Text` refuses it with a `*TextError` of `YEAR`, and `String`, which is for
+printing, writes the year with a sign (`-0001-01-01`, `+10000-01-01`). The text of a date read is
+that of the text.
 
 ### A time with an offset
 
@@ -216,8 +220,7 @@ holds no text and no value, so it is safe to log, and printing it with `%+v` or 
 The Java and TypeScript ports hand a caller the value of a refusal by an option; this port's error
 holds nothing but the reason or the option, and a caller who wants the value reads the text with no
 option on the value and asks `Violation` which option it breaks. An empty text is `END` at 0, and a
-duration or a period that is `P` alone is `END` at 1: `EMPTY` is the `PT` that no component
-follows, and a `P` that a `T` leads to nothing.
+duration or a period that is `P` alone is `EMPTY` at 1, as is a `PT` that no component follows.
 
 `ValidDate`, `ValidOffsetTime`, `ValidDateTime`, `ValidDuration` and `ValidPeriod` answer whether a
 text is read, and allocate nothing, for a text refused as for one read.
@@ -234,8 +237,7 @@ writes one.
 | `MinLength` | duration, period | a text of at least this many octets, 0 or more |
 | `MaxLength` | duration, period | a text of at most this many octets, 1 to 512, 64 where unset |
 | `FractionDigits` | time, date-time, duration | a fraction of at most this many digits, 0 to 9; trailing zeros do not count |
-| `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax` | all five | the value at or past a bound, or strictly past it; one of each side at most, and the lower bound not after the upper, and below it where either is
-  exclusive |
+| `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax` | all five | the value at or past a bound, or strictly past it; one of each side at most, and the lower bound not after the upper, and below it where either is exclusive |
 | `MultipleOf` | duration, period | a magnitude that is a whole multiple of this, which is above 0 |
 
 The order of a refusal is `FractionDigits`, `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax`,
@@ -323,9 +325,9 @@ as a field, an element of a slice and a value of a map. A `Date` is also the key
 - `UnmarshalText` reads exactly as `ParseDate`, `ParseOffsetTime` and `ParsePeriod` do, under the
   default length. It judges the length before it copies or reads any octet and keeps nothing of
   the octets. A refusal is the same `*ParseError` or `*ConstraintError`, and leaves the receiver as
-  it was. **A period of more than 64 octets, which a parser with a raised `MaxLength` reads, is
-  written by `MarshalText` and refused by `UnmarshalText`:** a field that may hold one is a
-  `string`.
+  it was. No period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so
+  `UnmarshalText` reads every one back. A text of more than 64 octets, which a parser with a raised
+  `MaxLength` reads, is one of leading zeros, and a field that may hold one is a `string`.
 - A JSON `null` is no text, and `encoding/json` leaves the field as it was without calling it.
 - `encoding/json` turns a lone surrogate, and an octet that is no UTF-8, into U+FFFD before it
   gives the text over, and no text read holds that character, so the read refuses it.

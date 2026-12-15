@@ -15,8 +15,10 @@
 // a length and a value to bounds, and refuses with a [*ConstraintError] that names the option.
 // [Date.Text], [OffsetTime.String], [DateTimeText], [DurationText] and [Period.String] write.
 //
-// The offset "-00:00" of RFC 3339 section 4.3, where UTC is known and the local offset is not, is
-// held by a [time.Time] as its location, [UnknownOffset]. The library never hands a text to the
+// The offset "-00:00" of RFC 3339 section 4.3 as it was first published, where UTC is known and the
+// local offset is not (RFC 9557 section 2.2 replaces that text, and ltr8-io/ltr8-datetime#24 holds
+// the answer), is held by a [time.Time] as its location, [UnknownOffset]. The library never hands a
+// text to the
 // standard library's time.Parse, time.ParseDuration or Format, which read and write what the
 // standards do not. The README names the differences.
 //

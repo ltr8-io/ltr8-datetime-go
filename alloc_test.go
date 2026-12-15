@@ -20,6 +20,7 @@ var (
 	sinkError    error
 	sinkValid    bool
 	sinkString   string
+	sinkBytes    []byte
 )
 
 // allocs counts the allocations of one call, over many.
@@ -251,6 +252,8 @@ func TestWhatAReadAllocates(t *testing.T) {
 		{"a refused duration", func() { sinkDuration, sinkError = datetime.ParseDuration("P1Y") }, 1},
 		{"a refused period", func() { sinkPeriod, sinkError = datetime.ParsePeriod("P1D") }, 1},
 		{"a refusal of the length", func() { sinkPeriod, sinkError = datetime.ParsePeriod(longText) }, 1},
+		{"a date marshalled", func() { sinkBytes, sinkError = sinkDate.MarshalText() }, 1},
+		{"a period marshalled", func() { sinkBytes, sinkError = sinkPeriod.MarshalText() }, 1},
 		{"a date written", func() { sinkString = sinkDate.String() }, 1},
 		{"a duration written", func() { sinkString, sinkError = datetime.DurationText(90 * time.Minute) }, 1},
 		{"a date-time written", func() { sinkString, sinkError = datetime.DateTimeText(sinkInstant) }, 1},

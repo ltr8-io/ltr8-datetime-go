@@ -5,8 +5,10 @@ package datetime
 // is whole minutes from -23:59 to +23:59, which is held as it was written. 10:00:00+19:00 is not
 // read as 15:00:00Z. The standard library has no type for it.
 //
-// RFC 3339 section 4.3 gives the offset "-00:00" a meaning of its own: UTC is known, and the local
-// offset is not. An OffsetTime holds that it was written, which [OffsetTime.UnknownOffset] says,
+// RFC 3339 as it was first published (section 4.3) gives the offset "-00:00" a meaning of its own:
+// UTC is known, and the local offset is not. RFC 9557 section 2.2 replaces that text; see
+// ltr8-io/ltr8-datetime#24. An OffsetTime holds that it was written, which
+// [OffsetTime.UnknownOffset] says,
 // and writes it so. The offset is then 0.
 //
 // The zero OffsetTime is 00:00:00Z. None of its values changes. == compares the fields as they
@@ -23,23 +25,24 @@ type OffsetTime struct {
 
 // NewOffsetTime makes the OffsetTime of an hour 0 to 23, a minute 0 to 59, a second 0 to 59, a
 // nanosecond 0 to 999,999,999 and an offset in minutes from -1439 to 1439. A leap second, 60, is
-// refused, as the library refuses it. unknownOffset is the offset -00:00 of RFC 3339 section 4.3,
-// and the offset must then be 0. A field that is outside what it can be is refused with a
+// refused, as the library refuses it. unknownOffset is the offset -00:00 of RFC 3339 as first
+// published (section 4.3), and the offset must then be 0. A field that is outside what it can be is
+// refused with a
 // [*RangeError] that names the first of them.
 func NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) (OffsetTime, error) {
 	switch {
 	case hour < 0 || hour > 23:
-		return OffsetTime{}, &RangeError{Field: "hour"}
+		return OffsetTime{}, &RangeError{Field: FieldHour}
 	case minute < 0 || minute > 59:
-		return OffsetTime{}, &RangeError{Field: "minute"}
+		return OffsetTime{}, &RangeError{Field: FieldMinute}
 	case second < 0 || second > 59:
-		return OffsetTime{}, &RangeError{Field: "second"}
+		return OffsetTime{}, &RangeError{Field: FieldSecond}
 	case nanosecond < 0 || nanosecond > 999_999_999:
-		return OffsetTime{}, &RangeError{Field: "nanosecond"}
+		return OffsetTime{}, &RangeError{Field: FieldNanosecond}
 	case offsetMinutes < -1439 || offsetMinutes > 1439:
-		return OffsetTime{}, &RangeError{Field: "offset_minutes"}
+		return OffsetTime{}, &RangeError{Field: FieldOffsetMinutes}
 	case unknownOffset && offsetMinutes != 0:
-		return OffsetTime{}, &RangeError{Field: "unknown_offset"}
+		return OffsetTime{}, &RangeError{Field: FieldUnknownOffset}
 	}
 	return OffsetTime{hour: uint8(hour), minute: uint8(minute), second: uint8(second),
 		nanosecond: uint32(nanosecond), offset: int16(offsetMinutes), unknown: unknownOffset}, nil
@@ -61,7 +64,9 @@ func (t OffsetTime) Nanosecond() int { return int(t.nanosecond) }
 // It is 0 for "Z", "z", "+00:00" and "-00:00".
 func (t OffsetTime) OffsetMinutes() int { return int(t.offset) }
 
-// UnknownOffset reports whether the offset is RFC 3339 section 4.3's "-00:00".
+// UnknownOffset reports whether the offset is the "-00:00" of RFC 3339 as first published (section
+// 4.3; RFC 9557 section 2.2
+// replaces it).
 func (t OffsetTime) UnknownOffset() bool { return t.unknown }
 
 // utcOfDay is the time of day at UTC in nanoseconds: the offset as written taken from it, modulo a

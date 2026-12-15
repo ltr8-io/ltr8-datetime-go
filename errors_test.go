@@ -114,8 +114,23 @@ func TestConstraintMessages(t *testing.T) {
 			t.Errorf("%s: %q, want %q", r, got, want)
 		}
 	}
-	for field, want := range map[string]string{
-		"year": "datetime: the year is outside what it can be", "offset_minutes": "datetime: the offset_minutes is outside what it can be",
+	// The fields are spelled as the parameters of the functions that make the values.
+	for field, want := range map[datetime.Field]string{
+		datetime.FieldMonth: "month", datetime.FieldDay: "day", datetime.FieldHour: "hour",
+		datetime.FieldMinute: "minute", datetime.FieldSecond: "second", datetime.FieldNanosecond: "nanosecond",
+		datetime.FieldUnknownOffset: "unknownOffset", datetime.FieldYear: "year",
+		datetime.FieldOffsetMinutes: "offsetMinutes",
+	} {
+		if string(field) != want {
+			t.Errorf("%q, want %q", field, want)
+		}
+	}
+	if got := (&datetime.ParseError{}).Error(); got != "datetime: not a value: no reason, at byte 0" {
+		t.Errorf("the zero ParseError says %q", got)
+	}
+	for field, want := range map[datetime.Field]string{
+		datetime.FieldYear:          "datetime: the year is outside what it can be",
+		datetime.FieldOffsetMinutes: "datetime: the offsetMinutes is outside what it can be",
 	} {
 		if got := (&datetime.RangeError{Field: field}).Error(); got != want {
 			t.Errorf("%s: %q, want %q", field, got, want)

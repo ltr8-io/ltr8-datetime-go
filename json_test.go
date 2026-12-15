@@ -4,6 +4,7 @@ import (
 	"encoding"
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -290,5 +291,30 @@ func TestTheTypesHaveNoExportedField(t *testing.T) {
 				t.Errorf("%s.%s is exported", typ, typ.Field(i).Name)
 			}
 		}
+	}
+}
+
+// No period that MarshalText writes is longer than 14 octets, and each is read again as text.
+func TestNoPeriodIsWrittenLongerThanItIsRead(t *testing.T) {
+	longest := 0
+	for _, months := range []int32{math.MinInt32, math.MinInt32 + 1, math.MaxInt32, -1, 1, 0, -1_000_000_000,
+		1_999_999_999, -178956970 * 12} {
+		p := datetime.NewPeriod(months)
+		text, err := p.MarshalText()
+		if err != nil {
+			t.Fatal(err)
+		}
+		longest = max(longest, len(text))
+		var back datetime.Period
+		if err := back.UnmarshalText(text); err != nil || back != p {
+			t.Errorf("%s: read as %v, %v", text, back, err)
+		}
+	}
+	if text, _ := datetime.NewPeriod(math.MinInt32).MarshalText(); string(text) != "-P178956970Y8M" || longest != 14 {
+		t.Errorf("the longest is %q, %d octets", text, longest)
+	}
+	_, err := datetime.ParsePeriod("P")
+	if refusal, ok := err.(*datetime.ParseError); !ok || refusal.Reason != datetime.ReasonEmpty || refusal.Index != 1 {
+		t.Errorf("P alone: %v", err)
 	}
 }

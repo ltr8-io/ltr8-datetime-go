@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	minYear = -292277022656
-	maxYear = 292277026595
+	minYear = -292277022399
+	maxYear = 292277024626
 )
 
 // The making of a date: a day that does not exist, year 0000 and its 29th of February, and the
@@ -20,15 +20,15 @@ func TestNewDate(t *testing.T) {
 	for _, tc := range []struct {
 		year       int64
 		month, day int
-		field      string // The refused field, or none.
+		field      datetime.Field // The refused field, or none.
 	}{
-		{2026, 1, 31, ""}, {2026, 2, 29, "day"}, {2024, 2, 29, ""}, {1900, 2, 29, "day"}, {2000, 2, 29, ""},
-		{0, 2, 29, ""}, {0, 2, 30, "day"}, {-1, 2, 29, "day"}, {-4, 2, 29, ""}, {-100, 2, 29, "day"},
-		{-400, 2, 29, ""}, {1, 1, 0, "day"}, {1, 0, 1, "month"}, {1, 13, 1, "month"}, {1, 1, 32, "day"},
-		{2026, 4, 31, "day"}, {2026, 12, 31, ""}, {9999, 12, 31, ""}, {10000, 1, 1, ""},
-		{minYear, 1, 1, ""}, {maxYear, 12, 31, ""}, {minYear - 1, 1, 1, "year"}, {maxYear + 1, 1, 1, "year"},
-		{math.MinInt64, 1, 1, "year"}, {math.MaxInt64, 12, 31, "year"}, {2026, math.MinInt, 1, "month"},
-		{2026, 1, math.MaxInt, "day"},
+		{2026, 1, 31, ""}, {2026, 2, 29, datetime.FieldDay}, {2024, 2, 29, ""}, {1900, 2, 29, datetime.FieldDay}, {2000, 2, 29, ""},
+		{0, 2, 29, ""}, {0, 2, 30, datetime.FieldDay}, {-1, 2, 29, datetime.FieldDay}, {-4, 2, 29, ""}, {-100, 2, 29, datetime.FieldDay},
+		{-400, 2, 29, ""}, {1, 1, 0, datetime.FieldDay}, {1, 0, 1, datetime.FieldMonth}, {1, 13, 1, datetime.FieldMonth}, {1, 1, 32, datetime.FieldDay},
+		{2026, 4, 31, datetime.FieldDay}, {2026, 12, 31, ""}, {9999, 12, 31, ""}, {10000, 1, 1, ""},
+		{minYear, 1, 1, ""}, {maxYear, 12, 31, ""}, {minYear - 1, 1, 1, datetime.FieldYear}, {maxYear + 1, 1, 1, datetime.FieldYear},
+		{math.MinInt64, 1, 1, datetime.FieldYear}, {math.MaxInt64, 12, 31, datetime.FieldYear}, {2026, math.MinInt, 1, datetime.FieldMonth},
+		{2026, 1, math.MaxInt, datetime.FieldDay},
 	} {
 		d, err := datetime.NewDate(tc.year, tc.month, tc.day)
 		if tc.field == "" {
@@ -74,18 +74,18 @@ func TestNewOffsetTime(t *testing.T) {
 	for _, tc := range []struct {
 		hour, minute, second, nanosecond, offset int
 		unknown                                  bool
-		field                                    string
+		field                                    datetime.Field
 	}{
 		{0, 0, 0, 0, 0, false, ""}, {23, 59, 59, 999_999_999, 1439, false, ""}, {23, 59, 59, 999_999_999, -1439, false, ""},
-		{12, 0, 0, 0, 0, true, ""}, {24, 0, 0, 0, 0, false, "hour"}, {-1, 0, 0, 0, 0, false, "hour"},
-		{0, 60, 0, 0, 0, false, "minute"}, {0, -1, 0, 0, 0, false, "minute"}, {0, 0, 60, 0, 0, false, "second"},
-		{0, 0, -1, 0, 0, false, "second"}, {0, 0, 0, 1_000_000_000, 0, false, "nanosecond"},
-		{0, 0, 0, -1, 0, false, "nanosecond"}, {0, 0, 0, 0, 1440, false, "offset_minutes"},
-		{0, 0, 0, 0, -1440, false, "offset_minutes"}, {0, 0, 0, 0, 1, true, "unknown_offset"},
-		{0, 0, 0, 0, -1, true, "unknown_offset"}, {0, 0, 0, 0, 0, false, ""},
-		{math.MaxInt, 0, 0, 0, 0, false, "hour"}, {0, 0, 0, math.MinInt, 0, false, "nanosecond"},
-		{0, 0, 0, 0, math.MaxInt, false, "offset_minutes"}, {0, 0, 0, 0, math.MinInt, false, "offset_minutes"},
-		{24, 60, 60, -1, 9999, true, "hour"},
+		{12, 0, 0, 0, 0, true, ""}, {24, 0, 0, 0, 0, false, datetime.FieldHour}, {-1, 0, 0, 0, 0, false, datetime.FieldHour},
+		{0, 60, 0, 0, 0, false, datetime.FieldMinute}, {0, -1, 0, 0, 0, false, datetime.FieldMinute}, {0, 0, 60, 0, 0, false, datetime.FieldSecond},
+		{0, 0, -1, 0, 0, false, datetime.FieldSecond}, {0, 0, 0, 1_000_000_000, 0, false, datetime.FieldNanosecond},
+		{0, 0, 0, -1, 0, false, datetime.FieldNanosecond}, {0, 0, 0, 0, 1440, false, datetime.FieldOffsetMinutes},
+		{0, 0, 0, 0, -1440, false, datetime.FieldOffsetMinutes}, {0, 0, 0, 0, 1, true, datetime.FieldUnknownOffset},
+		{0, 0, 0, 0, -1, true, datetime.FieldUnknownOffset}, {0, 0, 0, 0, 0, false, ""},
+		{math.MaxInt, 0, 0, 0, 0, false, datetime.FieldHour}, {0, 0, 0, math.MinInt, 0, false, datetime.FieldNanosecond},
+		{0, 0, 0, 0, math.MaxInt, false, datetime.FieldOffsetMinutes}, {0, 0, 0, 0, math.MinInt, false, datetime.FieldOffsetMinutes},
+		{24, 60, 60, -1, 9999, true, datetime.FieldHour},
 	} {
 		v, err := datetime.NewOffsetTime(tc.hour, tc.minute, tc.second, tc.nanosecond, tc.offset, tc.unknown)
 		if tc.field == "" {
@@ -250,40 +250,31 @@ func TestDateOf(t *testing.T) {
 		{time.Unix(0, 0).UTC(), "1970-01-01"},
 		{time.Unix(-1, 0).UTC(), "1969-12-31"},
 	} {
-		d, err := datetime.DateOf(tc.t)
-		if err != nil || d.String() != tc.want {
-			t.Errorf("%v: %v, %v, want %s", tc.t, d, err, tc.want)
+		d := datetime.DateOf(tc.t)
+		if d.String() != tc.want {
+			t.Errorf("%v: %v, want %s", tc.t, d, tc.want)
 		}
 	}
-	// The ends of the range of a time.Time: the last instant holds the year 292277026596, which a
-	// Date does not hold in whole, so the date is refused and nothing wraps.
-	for _, tc := range []struct {
-		t    time.Time
-		year int64
-		ok   bool
-	}{
-		{time.Unix(math.MaxInt64, 999_999_999).UTC(), 292277026596, false},
-		{time.Unix(math.MaxInt64-86400*400, 0).UTC(), 292277026595, true},
-		{time.Unix(math.MinInt64, 0).UTC(), -292277022657, false},
-		{time.Unix(math.MinInt64+86400*400, 0).UTC(), -292277022656, true},
-	} {
-		d, err := datetime.DateOf(tc.t)
-		if tc.ok != (err == nil) || tc.ok && d.Year() != tc.year {
-			t.Errorf("%v: %v, %v", tc.t.Unix(), d, err)
-		}
-		if err != nil {
-			if _, ok := err.(*datetime.RangeError); !ok || d != (datetime.Date{}) {
-				t.Errorf("%v: %T, %v", tc.t.Unix(), err, d)
+	// The ends of the range of a time.Time, in every offset: DateOf gives what the Date method
+	// gives.
+	for _, loc := range []*time.Location{time.UTC, plus14, minus12} {
+		for _, u := range []int64{math.MaxInt64, math.MaxInt64 - 86400*400, math.MaxInt64 - 86400*366*2000,
+			math.MinInt64, math.MinInt64 + 86400*400, math.MinInt64 + 86400*366*2000, 1 << 62, -1 << 62} {
+			tm := time.Unix(u, 999_999_999).In(loc)
+			y, m, d := tm.Date()
+			got := datetime.DateOf(tm)
+			if got.Year() != int64(y) || got.Month() != int(m) || got.Day() != d {
+				t.Errorf("%d in %v: %v, but Date gives %d-%d-%d", u, loc, got, y, m, d)
 			}
 		}
 	}
-	// A time of the last instants in an offset east of UTC, whose sum with the offset passes 64
-	// bits.
-	if _, err := datetime.DateOf(time.Unix(math.MaxInt64, 0).In(plus14)); err == nil {
-		t.Error("the last instant in +14:00 has a date")
-	}
-	if _, err := datetime.DateOf(time.Unix(math.MinInt64, 0).In(minus12)); err == nil {
-		t.Error("the first instant in -12:00 has a date")
+	// The case that was wrong: a year past those that the host's fields hold gave a year at the
+	// other end and no refusal.
+	far := int64(292277026600)
+	wrapped := time.Date(int(far), 6, 1, 0, 0, 0, 0, time.UTC)
+	y, m, d := wrapped.Date()
+	if got := datetime.DateOf(wrapped); got.Year() != int64(y) || got.Month() != int(m) || got.Day() != d {
+		t.Errorf("DateOf of a time past the range is %v, and Date gives %d-%d-%d", got, y, m, d)
 	}
 }
 
@@ -311,9 +302,8 @@ func TestDateIn(t *testing.T) {
 					if midnight.Location() != zone {
 						t.Errorf("%d-%d-%d: the location is %v, not %v", year, month, day, midnight.Location(), zone)
 					}
-					back, err := datetime.DateOf(midnight)
-					if err != nil || back != d {
-						t.Errorf("%d-%d-%d in %v: back is %v, %v", year, month, day, zone, back, err)
+					if back := datetime.DateOf(midnight); back != d {
+						t.Errorf("%d-%d-%d in %v: back is %v", year, month, day, zone, back)
 					}
 					if midnight.Nanosecond() != 0 {
 						t.Errorf("%d-%d-%d: a fraction", year, month, day)
@@ -322,6 +312,7 @@ func TestDateIn(t *testing.T) {
 			}
 		}
 	}
+	testDateInNamedZones(t)
 	defer func() {
 		if r := recover(); r == nil {
 			t.Error("In of a nil location did not panic")
@@ -383,7 +374,7 @@ func TestString(t *testing.T) {
 	}{
 		{2026, 5, 17, "2026-05-17"}, {0, 1, 1, "0000-01-01"}, {9999, 12, 31, "9999-12-31"}, {10000, 1, 1, "+10000-01-01"},
 		{-1, 12, 31, "-0001-12-31"}, {-4, 2, 29, "-0004-02-29"}, {-12345, 1, 2, "-12345-01-02"},
-		{maxYear, 12, 31, "+292277026595-12-31"}, {minYear, 1, 1, "-292277022656-01-01"},
+		{maxYear, 12, 31, "+292277024626-12-31"}, {minYear, 1, 1, "-292277022399-01-01"},
 	} {
 		d, err := datetime.NewDate(tc.year, tc.month, tc.day)
 		must(t, err)
@@ -401,5 +392,64 @@ func TestString(t *testing.T) {
 	}
 	if s := fmt.Sprint(datetime.NewPeriod(18)); s != "P1Y6M" {
 		t.Errorf("%q", s)
+	}
+}
+
+// In a zone with rules, a year at either end and at 2^30 is the midnight that time.Date gives
+// where the year is one that an int holds, and the midnight of the zone's offset at the instant
+// where it is not. A zone keeps its local mean time before its first rule, so no year is moved by
+// whole cycles: New York at the year -2^31 was 00:03:58 -0456 LMT, and Apia and London gave the
+// day before.
+func testDateInNamedZones(t *testing.T) {
+	for _, name := range []string{"America/New_York", "Pacific/Apia", "Europe/London", "Australia/Lord_Howe",
+		"Asia/Kolkata", "Pacific/Kiritimati"} {
+		zone, err := time.LoadLocation(name)
+		if err != nil {
+			t.Skipf("no zone %s: %v", name, err)
+		}
+		for _, year := range []int64{minYear, minYear + 1, -1 << 31, -(1 << 30) - 1, -1 << 30, -(1 << 30) + 1, -1, 0, 1900,
+			2026, 1<<30 - 1, 1 << 30, 1<<30 + 1, 1 << 31, maxYear - 1, maxYear} {
+			for _, md := range [][2]int{{1, 1}, {3, 1}, {7, 1}, {12, 31}} {
+				d, err := datetime.NewDate(year, md[0], md[1])
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := d.In(zone)
+				if back := datetime.DateOf(got); back != d {
+					t.Errorf("%s %v: the date in %s is %v", name, d, got, back)
+				}
+				if h, m, s := got.Clock(); h != 0 || m != 0 || s != 0 {
+					t.Errorf("%s %v: %v is not midnight", name, d, got)
+				}
+				if int64(int(year)) == year {
+					if want := time.Date(int(year), time.Month(md[0]), md[1], 0, 0, 0, 0, zone); !got.Equal(want) {
+						t.Errorf("%s %v: %v, time.Date gives %v", name, d, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The order of two times is the order of their dates, at both ends of the years, in a zone of the
+// largest offsets, and the first date past each end is refused.
+func TestDateOrderMatchesTime(t *testing.T) {
+	ref := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, off := range []int{0, 14 * 3600, -12 * 3600, 23*3600 + 59*60, -(23*3600 + 59*60)} {
+		zone := time.FixedZone("", off)
+		first, _ := datetime.NewDate(minYear, 1, 1)
+		last, _ := datetime.NewDate(maxYear, 12, 31)
+		if !first.In(zone).Before(ref) || !last.In(zone).After(ref) {
+			t.Errorf("offset %d: the order of the first and last dates against 2000 is wrong", off)
+		}
+		if !first.In(zone).Before(last.In(zone)) {
+			t.Errorf("offset %d: first is not before last", off)
+		}
+		for _, d := range []datetime.Date{first, last} {
+			y, m, day := d.In(zone).Date()
+			if int64(y) != d.Year() || int(m) != d.Month() || day != d.Day() {
+				t.Errorf("offset %d: %v reads back as %d-%d-%d", off, d, y, m, day)
+			}
+		}
 	}
 }

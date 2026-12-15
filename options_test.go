@@ -547,3 +547,43 @@ func TestNothingOfTheCallerIsKept(t *testing.T) {
 		t.Error("a copy of a parser reads otherwise")
 	}
 }
+
+// Two parsers of the same reading are ==, whether an option was left out or given at its default.
+func TestParsersOfTheSameReadingAreEqual(t *testing.T) {
+	must2 := func(p any, err error) any { must(t, err); return p }
+	nine, sixtyFour, zero := new(9), new(64), new(0)
+	span, month := time.Duration(1), datetime.NewPeriod(1)
+	for _, tc := range []struct {
+		name string
+		a, b any
+	}{
+		{"date", must2(datetime.NewDateParser(datetime.DateOptions{})), must2(datetime.NewDateParser(datetime.DateOptions{}))},
+		{"time", must2(datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{})),
+			must2(datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: nine}))},
+		{"date-time", must2(datetime.NewDateTimeParser(datetime.DateTimeOptions{})),
+			must2(datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: nine}))},
+		{"duration digits", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
+			must2(datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: nine}))},
+		{"duration length", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
+			must2(datetime.NewDurationParser(datetime.DurationOptions{MaxLength: sixtyFour}))},
+		{"duration min length", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
+			must2(datetime.NewDurationParser(datetime.DurationOptions{MinLength: zero}))},
+		{"duration multiple", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
+			must2(datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: &span}))},
+		{"period length", must2(datetime.NewPeriodParser(datetime.PeriodOptions{})),
+			must2(datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: sixtyFour}))},
+		{"period multiple", must2(datetime.NewPeriodParser(datetime.PeriodOptions{})),
+			must2(datetime.NewPeriodParser(datetime.PeriodOptions{MultipleOf: &month}))},
+	} {
+		if tc.a != tc.b {
+			t.Errorf("%s: %+v is not %+v", tc.name, tc.a, tc.b)
+		}
+	}
+	// A different reading is not equal.
+	a, _ := datetime.NewDurationParser(datetime.DurationOptions{})
+	b, _ := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(65)})
+	c, _ := datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: new(8)})
+	if a == b || a == c || b == c {
+		t.Error("parsers of different readings are ==")
+	}
+}

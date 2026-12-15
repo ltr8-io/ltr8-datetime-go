@@ -47,8 +47,9 @@ func (p Period) MarshalText() ([]byte, error) {
 // UnmarshalText reads a period as [ParsePeriod] does, to its default length of 64 octets, which is
 // judged before any octet is read. A refusal leaves the Period as it was. encoding/json hands it
 // the text after it has replaced a lone surrogate or an octet that is no UTF-8 with U+FFFD, which
-// is refused as any character beyond ASCII is. A period of a raised limit, which a parser reads
-// to 512 octets, is written as text and refused when it is read as text, so that its field is a
+// is refused as any character beyond ASCII is. No period that [Period.MarshalText] writes is
+// longer than 14 octets, "-P178956970Y8M", so every one is read again. A longer text, which a
+// parser reads to 512 octets, is a text of leading zeros, and a field that may hold one is a
 // string.
 func (p *Period) UnmarshalText(octets []byte) error {
 	v, err := parsePeriod(octets, PeriodParser{})

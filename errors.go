@@ -117,7 +117,10 @@ var syntaxMessages = map[Reason]string{
 // Error says what is wrong and where, and quotes none of the text.
 func (e *ParseError) Error() string {
 	what, ok := syntaxMessages[e.Reason]
-	if !ok {
+	switch {
+	case e.Reason == "":
+		what = "no reason"
+	case !ok:
 		what = string(e.Reason)
 	}
 	name := e.what
@@ -226,15 +229,40 @@ func (e *TextError) Error() string {
 	return "datetime: the value has no text: " + string(e.Reason)
 }
 
+// A Field names a field of a value that is made of numbers. Each is spelled as the parameter of the
+// function that makes the value is.
+type Field string
+
+const (
+	// FieldYear is the year of [NewDate].
+	FieldYear Field = "year"
+	// FieldMonth is the month of [NewDate].
+	FieldMonth Field = "month"
+	// FieldDay is the day of [NewDate].
+	FieldDay Field = "day"
+	// FieldHour is the hour of [NewOffsetTime].
+	FieldHour Field = "hour"
+	// FieldMinute is the minute of [NewOffsetTime].
+	FieldMinute Field = "minute"
+	// FieldSecond is the second of [NewOffsetTime].
+	FieldSecond Field = "second"
+	// FieldNanosecond is the nanosecond of [NewOffsetTime].
+	FieldNanosecond Field = "nanosecond"
+	// FieldOffsetMinutes is the offsetMinutes of [NewOffsetTime].
+	FieldOffsetMinutes Field = "offsetMinutes"
+	// FieldUnknownOffset is the unknownOffset of [NewOffsetTime]: true with an offset that is not
+	// 0.
+	FieldUnknownOffset Field = "unknownOffset"
+)
+
 // A RangeError is the refusal to make a value of fields that make none: a day that the month does
 // not have, an hour of 24, an offset past 23:59, or an unknown offset that is not 0.
 type RangeError struct {
-	// Field names the field that is wrong: "year", "month", "day", "hour", "minute", "second",
-	// "nanosecond", "offset_minutes" or "unknown_offset".
-	Field string
+	// Field names the first field that is wrong.
+	Field Field
 }
 
 // Error names the field, and quotes none of the numbers.
 func (e *RangeError) Error() string {
-	return "datetime: the " + e.Field + " is outside what it can be"
+	return "datetime: the " + string(e.Field) + " is outside what it can be"
 }

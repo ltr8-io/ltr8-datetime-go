@@ -34,7 +34,8 @@ var wantSurface = []string{
 	"DurationOptions.ExclusiveMin", "DurationOptions.FractionDigits", "DurationOptions.Max",
 	"DurationOptions.MaxLength", "DurationOptions.Min", "DurationOptions.MinLength",
 	"DurationOptions.MultipleOf", "DurationParser", "DurationParser.Parse", "DurationParser.Valid",
-	"DurationParser.Violation", "DurationText", "NewDate", "NewDateParser", "NewDateTimeParser",
+	"DurationParser.Violation", "DurationText", "Field", "FieldDay", "FieldHour", "FieldMinute", "FieldMonth", "FieldNanosecond",
+	"FieldOffsetMinutes", "FieldSecond", "FieldUnknownOffset", "FieldYear", "NewDate", "NewDateParser", "NewDateTimeParser",
 	"NewDurationParser", "NewOffsetTime", "NewOffsetTimeParser", "NewPeriod", "NewPeriodParser",
 	"OffsetTime", "OffsetTime.Compare", "OffsetTime.Hour", "OffsetTime.MarshalText",
 	"OffsetTime.Minute", "OffsetTime.Nanosecond", "OffsetTime.OffsetMinutes", "OffsetTime.Second",
@@ -213,7 +214,7 @@ var (
 	_ func(string) bool                                                                = datetime.ValidPeriod
 	_ func(time.Time) (string, error)                                                  = datetime.DateTimeText
 	_ func(time.Duration) (string, error)                                              = datetime.DurationText
-	_ func(time.Time) (datetime.Date, error)                                           = datetime.DateOf
+	_ func(time.Time) datetime.Date                                                    = datetime.DateOf
 	_ func(int64, int, int) (datetime.Date, error)                                     = datetime.NewDate
 	_ func(int, int, int, int, int, bool) (datetime.OffsetTime, error)                 = datetime.NewOffsetTime
 	_ func(int32) datetime.Period                                                      = datetime.NewPeriod
@@ -326,7 +327,7 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[datetime.ParseError](), []field{{"Reason", reflect.TypeFor[datetime.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[datetime.ConstraintError](), []field{{"Constraint", reflect.TypeFor[datetime.Constraint]()}}},
 		{reflect.TypeFor[datetime.TextError](), []field{{"Reason", reflect.TypeFor[datetime.TextReason]()}}},
-		{reflect.TypeFor[datetime.RangeError](), []field{{"Field", reflect.TypeFor[string]()}}},
+		{reflect.TypeFor[datetime.RangeError](), []field{{"Field", reflect.TypeFor[datetime.Field]()}}},
 		{reflect.TypeFor[datetime.DateOptions](), []field{{"Min", reflect.TypeFor[*datetime.Date]()},
 			{"ExclusiveMin", reflect.TypeFor[*datetime.Date]()}, {"Max", reflect.TypeFor[*datetime.Date]()},
 			{"ExclusiveMax", reflect.TypeFor[*datetime.Date]()}}},

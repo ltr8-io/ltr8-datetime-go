@@ -5,15 +5,18 @@ import (
 	"time"
 )
 
-// The years that a Date holds are those of which a time.Time holds every day, in any offset: the
-// first and the last year of its range are held in part, and no Date is made of them.
+// The years that a Date holds are those in which a time.Time answers the date back: its Date method
+// gives the year, the month and the day that were made, and the order of two is the order of their
+// dates. The host keeps the seconds since the year -292277022399 in 64 bits, and past the years
+// below it wraps, although Unix still fits. The years are the same in every offset of a day.
 const (
-	minYear = -292277022656
-	maxYear = 292277026595
+	minYear = -292277022399
+	maxYear = 292277024626
 )
 
 // A Date is a calendar date of the proleptic Gregorian calendar: a year of any sign within the
-// range that a time.Time holds, a month and a day. It is RFC 3339 section 5.6's full-date, which
+// range in which a time.Time answers the date back, a month and a day. It is RFC 3339 section 5.6's
+// full-date, which
 // writes the years 0000 to 9999.
 //
 // The zero Date is 0000-01-01, so that no Date is one that does not exist. A Date holds no time
@@ -27,27 +30,32 @@ type Date struct {
 }
 
 // NewDate makes the Date of a year, a month 1 to 12 and a day 1 to the length of the month. The
-// year is within -292277022656 and 292277026595, which time.Time holds with room to spare in any
-// offset, and the calendar is the proleptic Gregorian one, whose year 0 is a leap year. Fields
-// that make no date are refused with a [*RangeError] that names the first of them.
+// year is within -292277022399 and 292277024626, the years in which [Date.In] gives a time.Time
+// whose Date method gives the date back and whose order is the date's, and the calendar is the
+// proleptic Gregorian one, whose year 0 is a leap year. Fields that make no date are refused with a
+// [*RangeError] that names the first of them.
 func NewDate(year int64, month, day int) (Date, error) {
 	switch {
 	case year < minYear || year > maxYear:
-		return Date{}, &RangeError{Field: "year"}
+		return Date{}, &RangeError{Field: FieldYear}
 	case month < 1 || month > 12:
-		return Date{}, &RangeError{Field: "month"}
+		return Date{}, &RangeError{Field: FieldMonth}
 	case day < 1 || day > daysIn(year, month):
-		return Date{}, &RangeError{Field: "day"}
+		return Date{}, &RangeError{Field: FieldDay}
 	}
 	return Date{year: year, month: uint8(month - 1), day: uint8(day - 1)}, nil
 }
 
-// DateOf is the date of a time.Time in its own offset, which is not the date at UTC. It refuses
-// only a time in the first or the last year that a time.Time holds, whose days a Date does not
-// all hold, with a [*RangeError].
-func DateOf(t time.Time) (Date, error) {
-	year, month, day, _, _, _, _, _ := civilOf(t)
-	return NewDate(year, month, day)
+// DateOf is the date of a time.Time in its own offset, which is not the date at UTC. It is the
+// date that the Date method of the time.Time gives, and it refuses nothing. A time.Time whose year
+// is past those of a Date is one in which the host's own fields have wrapped, and DateOf gives what
+// the host gives, as an int does: on a platform whose int has 32 bits, that is a year of 32 bits.
+func DateOf(t time.Time) Date {
+	if year, month, day, _, _, _, _, _ := civilOf(t); minYear <= year && year <= maxYear {
+		return Date{year: year, month: uint8(month - 1), day: uint8(day - 1)}
+	}
+	year, month, day := t.Date()
+	return Date{year: int64(year), month: uint8(month - 1), day: uint8(day - 1)}
 }
 
 // civilOf is the fields of a time.Time in its own offset, in 64 bits: time.Time.Year answers an
@@ -108,18 +116,27 @@ func (d Date) In(location *time.Location) time.Time {
 	if location == nil {
 		panic("datetime: Date.In of a nil location")
 	}
-	const direct = 1 << 30
-	if -direct < d.year && d.year < direct {
+	if int64(int(d.year)) == d.year {
 		return time.Date(int(d.year), time.Month(d.Month()), d.Day(), 0, 0, 0, 0, location)
 	}
-	// The calendar repeats every 400 years, in the days of the week as well. The date is read as
-	// one of those years, and then moved by whole cycles, so that nothing is held in an int of 32
-	// bits, and the rules of the zone, which are of the calendar, repeat with it.
-	const cycleYears, cycleSeconds = 400, 146097 * 86400
-	residue := 2000 + floorMod(d.year-2000, cycleYears)
-	cycles := (d.year - residue) / cycleYears
-	t := time.Date(int(residue), time.Month(d.Month()), d.Day(), 0, 0, 0, 0, location)
-	return time.Unix(t.Unix()+cycles*cycleSeconds, 0).In(location)
+	return d.inByOffsets(location)
+}
+
+// inByOffsets is time.Date for a year that an int does not hold. It does what time.Date does with
+// the seconds: it takes the offset that the zone has at the midnight as if it were UTC, and the
+// offset at the instant that gives, and uses the second. The calendar does not repeat for a zone,
+// which keeps its local mean time before its first rule, so no year is moved by cycles.
+func (d Date) inByOffsets(location *time.Location) time.Time {
+	local := daysFromCivil(d.year, d.Month(), d.Day()) * 86400
+	offsetAt := func(unix int64) int64 {
+		_, offset := time.Unix(unix, 0).In(location).Zone()
+		return int64(offset)
+	}
+	unix := local
+	if offset := offsetAt(local); offset != 0 {
+		unix = local - offsetAt(local-offset)
+	}
+	return time.Unix(unix, 0).In(location)
 }
 
 // Text is the date as RFC 3339 section 5.6 writes a full-date, YYYY-MM-DD. A year outside 0000 to
@@ -169,11 +186,10 @@ func magnitude64(v int64) uint64 {
 // MarshalText writes the date as [Date.Text] does, so that encoding/json writes a Date as a
 // string. A year outside 0000 to 9999 is refused with a [*TextError].
 func (d Date) MarshalText() ([]byte, error) {
-	s, err := d.Text()
-	if err != nil {
-		return nil, err
+	if d.year < 0 || d.year > 9999 {
+		return nil, &TextError{Reason: TextReasonYear}
 	}
-	return []byte(s), nil
+	return appendDate(make([]byte, 0, 10), int(d.year), d.Month(), d.Day()), nil
 }
 
 // UnmarshalText reads a date as [ParseDate] does. It judges the octets where they are, and never
@@ -202,7 +218,7 @@ func parseDate[T text](s T) (Date, error) {
 // 0000 is a leap year. A refusal is a [*ParseError] and the Date beside it is the zero one.
 //
 // The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
-// them. A character beyond ASCII is refused where it stands. No more than 11 octets are read,
+// them. A character beyond ASCII is refused where it stands. No more than 10 octets are read,
 // whatever the length of the text.
 func ParseDate(text string) (Date, error) { return parseDate(text) }
 

@@ -109,7 +109,8 @@ func lengths(minLength, maxLength *int) (least, most int, err error) {
 	if least > most {
 		return 0, 0, fmt.Errorf("datetime: MinLength is %d, above the MaxLength, %d", least, most)
 	}
-	if maxLength == nil {
+	// The default is stored as unset, so that two parsers of the same reading are ==.
+	if most == defaultMaxLength {
 		most = 0
 	}
 	return least, most, nil
@@ -122,6 +123,12 @@ func digitsOf(fractionDigits *int) (int8, error) {
 	}
 	if *fractionDigits < 0 || *fractionDigits > 9 {
 		return 0, fmt.Errorf("datetime: FractionDigits is %d, outside 0 to 9", *fractionDigits)
+	}
+	if *fractionDigits == 9 {
+		// A nanosecond is the finest that is read, so nine digits hold nothing back and are stored
+		// as
+		// unset, so that two parsers of the same reading are ==.
+		return 0, nil
 	}
 	return int8(*fractionDigits) + 1, nil
 }
@@ -347,8 +354,7 @@ func instantOf(t time.Time) instant { return instant{sec: t.Unix(), nsec: t.Nano
 
 // NewDateTimeParser makes a parser of the options. It refuses options that admit no date-time, as
 // [NewOffsetTimeParser] does, with the bounds in the order of the instant. The DateTimeParser
-// beside
-// an error is the zero one.
+// beside an error is the zero one.
 func NewDateTimeParser(options DateTimeOptions) (DateTimeParser, error) {
 	digits, err := digitsOf(options.FractionDigits)
 	if err != nil {
@@ -464,7 +470,11 @@ func NewDurationParser(options DurationOptions) (DurationParser, error) {
 		if *options.MultipleOf <= 0 {
 			return DurationParser{}, fmt.Errorf("datetime: MultipleOf is %d nanoseconds, not above 0", int64(*options.MultipleOf))
 		}
-		p.multiple = int64(*options.MultipleOf)
+		// Every count is a multiple of 1, so that is stored as unset, as the default of a length
+		// is.
+		if p.multiple = int64(*options.MultipleOf); p.multiple == 1 {
+			p.multiple = 0
+		}
 	}
 	key := func(d time.Duration) int64 { return int64(d) }
 	if p.b, err = makeBounds(options.Min, options.ExclusiveMin, options.Max, options.ExclusiveMax,
@@ -565,7 +575,9 @@ func NewPeriodParser(options PeriodOptions) (PeriodParser, error) {
 		if options.MultipleOf.months <= 0 {
 			return PeriodParser{}, fmt.Errorf("datetime: MultipleOf is %d months, not above 0", options.MultipleOf.months)
 		}
-		p.multiple = int64(options.MultipleOf.months)
+		if p.multiple = int64(options.MultipleOf.months); p.multiple == 1 {
+			p.multiple = 0
+		}
 	}
 	if p.b, err = makeBounds(options.Min, options.ExclusiveMin, options.Max, options.ExclusiveMax,
 		periodKey, compareInts); err != nil {

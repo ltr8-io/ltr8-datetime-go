@@ -2,20 +2,23 @@ package datetime
 
 import "time"
 
-// unknownOffset is the location of a time.Time that was written with the offset "-00:00". Nothing
-// but this package can make or change it: it is held where no caller assigns to it, which is why
-// the library exports a function and not a variable.
+// unknownOffset is the location of a time.Time that was written with the offset "-00:00". It is
+// held where no caller rebinds it, which is why the library exports a function and not a variable.
 var unknownOffset = time.FixedZone("-00:00", 0)
 
 // UnknownOffset is the location of a time.Time whose text has the offset "-00:00", which RFC 3339
-// section 4.3 gives the meaning that UTC is known and the local offset is not. [ParseDateTime]
+// as it was first published (section 4.3) gives the meaning that UTC is known and the local offset
+// is not. RFC 9557 section 2.2 replaces that text, so that "Z" means the local offset is not
+// known; the hub's issue ltr8-io/ltr8-datetime#24 holds how the ports answer. [ParseDateTime]
 // gives it for such a text, and [DateTimeText] writes "-00:00" for it. A time.Time is known to
-// have it by the pointer: t.Location() == UnknownOffset(). Its name and its offset, which is 0,
-// are those of any zone at UTC, and a location of the same name that this function did not give is
-// no such location.
+// have it by the pointer: t.Location() == UnknownOffset(). Its name is "-00:00" and its offset
+// is 0, and a location that this function did not give is no such location, whatever its name.
 //
-// It is a function and not a variable, as time.UTC is, so that nothing a caller assigns changes
-// it. Every call answers the one pointer.
+// It is a function and not a variable, so that no caller can rebind the name. Every call answers
+// the one pointer. The Location it points to is a value that a caller can overwrite through the
+// pointer, as the one of time.UTC can be, and nothing here can prevent it: after
+// *UnknownOffset() = *time.FixedZone("x", 3600), a read of "-00:00" has the offset 3600 and still
+// writes "-00:00".
 //
 // Add, AddDate, Round and Truncate of the time.Time keep the location. UTC, Local and In give
 // another, and so do marshalling to JSON and binary, and so does time.Unix: the mark is lost.
