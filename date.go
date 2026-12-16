@@ -208,14 +208,14 @@ func (d *Date) UnmarshalText(octets []byte) error {
 func parseDate[T text](s T) (Date, error) {
 	f, reason, index := scanFields(s, kindDate)
 	if reason != "" {
-		return Date{}, &ParseError{Reason: reason, Index: index, what: whatDate}
+		return Date{}, refuse(reason, index, whatDate, false)
 	}
 	return Date{year: int64(f.year), month: uint8(f.month - 1), day: uint8(f.day - 1)}, nil
 }
 
 // ParseDate reads a date as RFC 3339 section 5.6 writes a full-date: four digits, "-", two digits,
 // "-", two digits, with the day that the month has in the proleptic Gregorian calendar, whose year
-// 0000 is a leap year. A refusal is a [*ParseError] and the Date beside it is the zero one.
+// 0000 is a leap year. A refusal is a [*SyntaxError] and the Date beside it is the zero one.
 //
 // The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
 // them. A character beyond ASCII is refused where it stands. No more than 10 octets are read,

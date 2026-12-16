@@ -36,7 +36,7 @@ func DurationText(d time.Duration) (string, error) {
 // since none that is read has a text of more than 27 code points. [NewDurationParser] raises the
 // limit to 512.
 //
-// A refusal is a [*ParseError] or a [*ConstraintError], and the time.Duration beside it is 0. The
+// A refusal is a [*SyntaxError] or a [*ConstraintError], and the time.Duration beside it is 0. The
 // standard library's time.ParseDuration reads other texts, such as 1h30m0s, and none of these.
 func ParseDuration(text string) (time.Duration, error) { return DurationParser{}.Parse(text) }
 
@@ -50,10 +50,10 @@ func parseDuration[T text](s T, p DurationParser) (time.Duration, error) {
 	}
 	nanos, reason, index := scanDuration(s)
 	if reason != "" {
-		return 0, &ParseError{Reason: reason, Index: index, what: whatDuration}
+		return 0, refuse(reason, index, whatDuration, false)
 	}
 	if c, bad := p.violation(nanos, fractionOf(nanos)); bad {
-		return 0, &ConstraintError{Constraint: c}
+		return 0, &ConstraintError{Constraint: c, Bound: -1}
 	}
 	return time.Duration(nanos), nil
 }

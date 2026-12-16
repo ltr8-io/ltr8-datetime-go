@@ -172,7 +172,7 @@ func lengthBroken[T text](least, most int, s T) (c Constraint, limit int, bad bo
 // lengthRefusal is the refusal for the limit of length that the text breaks, or nil.
 func lengthRefusal[T text](least, most int, s T) *ConstraintError {
 	if c, limit, bad := lengthBroken(least, most, s); bad {
-		return &ConstraintError{Constraint: c, limit: limit}
+		return &ConstraintError{Constraint: c, Bound: limit}
 	}
 	return nil
 }
@@ -232,7 +232,7 @@ func NewDateParser(options DateOptions) (DateParser, error) {
 }
 
 // Parse reads text as [ParseDate] does, under the options. A text that is no date is refused with a
-// [*ParseError], and a date that an option refuses with a [*ConstraintError], by the first of Min,
+// [*SyntaxError], and a date that an option refuses with a [*ConstraintError], by the first of Min,
 // ExclusiveMin, Max and ExclusiveMax that it breaks. The Date beside an error is the zero one.
 func (p DateParser) Parse(text string) (Date, error) {
 	d, err := parseDate(text)
@@ -240,7 +240,7 @@ func (p DateParser) Parse(text string) (Date, error) {
 		return Date{}, err
 	}
 	if c, bad := p.Violation(d); bad {
-		return Date{}, &ConstraintError{Constraint: c}
+		return Date{}, &ConstraintError{Constraint: c, Bound: -1}
 	}
 	return d, nil
 }
@@ -309,7 +309,7 @@ func NewOffsetTimeParser(options OffsetTimeOptions) (OffsetTimeParser, error) {
 }
 
 // Parse reads text as [ParseOffsetTime] does, under the options. A text that is no time is refused
-// with a [*ParseError], and a time that an option refuses with a [*ConstraintError], by the first
+// with a [*SyntaxError], and a time that an option refuses with a [*ConstraintError], by the first
 // of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that it breaks. The OffsetTime beside
 // an error is the zero one.
 func (p OffsetTimeParser) Parse(text string) (OffsetTime, error) {
@@ -318,7 +318,7 @@ func (p OffsetTimeParser) Parse(text string) (OffsetTime, error) {
 		return OffsetTime{}, err
 	}
 	if c, bad := p.Violation(t); bad {
-		return OffsetTime{}, &ConstraintError{Constraint: c}
+		return OffsetTime{}, &ConstraintError{Constraint: c, Bound: -1}
 	}
 	return t, nil
 }
@@ -392,16 +392,16 @@ func NewDateTimeParser(options DateTimeOptions) (DateTimeParser, error) {
 }
 
 // Parse reads text as [ParseDateTime] does, under the options. A text that is no date-time is
-// refused with a [*ParseError], and a date-time that an option refuses with a [*ConstraintError],
+// refused with a [*SyntaxError], and a date-time that an option refuses with a [*ConstraintError],
 // by the first of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that it breaks. The
 // time.Time beside an error is the zero one.
 func (p DateTimeParser) Parse(text string) (time.Time, error) {
 	f, reason, index := scanFields(text, kindDateTime)
 	if reason != "" {
-		return time.Time{}, &ParseError{Reason: reason, Index: index, what: whatDateTime}
+		return time.Time{}, refuse(reason, index, whatDateTime, false)
 	}
 	if c, bad := p.violation(f); bad {
-		return time.Time{}, &ConstraintError{Constraint: c}
+		return time.Time{}, &ConstraintError{Constraint: c, Bound: -1}
 	}
 	return dateTimeOf(f), nil
 }
@@ -523,9 +523,10 @@ func (p DurationParser) violation(nanos int64, fraction int) (Constraint, bool) 
 // Parse reads text as [ParseDuration] does, under the options. A text whose length breaks one is
 // refused first, for that, with a [*ConstraintError]: a text of more than four times MaxLength in
 // octets, or of fewer octets than MinLength, is refused unread, and one between is counted. A text
-// that is no duration is refused with a [*ParseError]. A duration that an option refuses is refused
-// with a [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax
-// and MultipleOf that it breaks. The time.Duration beside an error is 0.
+// that is no duration is refused with a [*SyntaxError], or with a [*LimitError] where it is past
+// one. A duration that an option refuses is refused with a [*ConstraintError], by the first of
+// FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf that it breaks. The
+// time.Duration beside an error is 0.
 func (p DurationParser) Parse(text string) (time.Duration, error) { return parseDuration(text, p) }
 
 // Valid reports whether [DurationParser.Parse] reads text. It allocates nothing, for a text that
@@ -623,7 +624,7 @@ func (p PeriodParser) violation(v Period) (Constraint, bool) { return p.violatio
 // Parse reads text as [ParsePeriod] does, under the options. A text whose length breaks one is
 // refused first, for that, with a [*ConstraintError]: a text of more than four times MaxLength in
 // octets, or of fewer octets than MinLength, is refused unread, and one between is counted. A text
-// that is no period is refused with a [*ParseError]. A period that an option refuses is refused
+// that is no period is refused with a [*SyntaxError]. A period that an option refuses is refused
 // with a [*ConstraintError], by the first of Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf
 // that it breaks. The Period beside an error is the zero one.
 func (p PeriodParser) Parse(text string) (Period, error) { return parsePeriod(text, p) }

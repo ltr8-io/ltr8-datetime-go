@@ -21,7 +21,7 @@ import (
 // The surface is what the hub's docs/surface.md lists for the Go and nothing more: what is public
 // after 1.0.0 cannot be taken away. A name added here is added to the hub's docs/surface.md too.
 var wantSurface = []string{
-	"Constraint", "ConstraintError", "ConstraintError.Constraint", "ConstraintError.Error",
+	"Constraint", "ConstraintError", "ConstraintError.Bound", "ConstraintError.Constraint", "ConstraintError.Error",
 	"ConstraintExclusiveMax", "ConstraintExclusiveMin", "ConstraintFractionDigits", "ConstraintMax",
 	"ConstraintMaxLength", "ConstraintMin", "ConstraintMinLength", "ConstraintMultipleOf", "Date",
 	"Date.Compare", "Date.Day", "Date.In", "Date.MarshalText", "Date.Month", "Date.String",
@@ -44,17 +44,18 @@ var wantSurface = []string{
 	"OffsetTimeOptions", "OffsetTimeOptions.ExclusiveMax", "OffsetTimeOptions.ExclusiveMin",
 	"OffsetTimeOptions.FractionDigits", "OffsetTimeOptions.Max", "OffsetTimeOptions.Min",
 	"OffsetTimeParser", "OffsetTimeParser.Parse", "OffsetTimeParser.Valid",
-	"OffsetTimeParser.Violation", "ParseDate", "ParseDateTime", "ParseDuration", "ParseError",
-	"ParseError.Error", "ParseError.Index", "ParseError.Reason", "ParseOffsetTime", "ParsePeriod",
+	"OffsetTimeParser.Violation", "ParseDate", "ParseDateTime", "ParseDuration", "SyntaxError",
+	"SyntaxError.Error", "SyntaxError.Index", "SyntaxError.Reason", "ParseOffsetTime", "ParsePeriod",
 	"Period", "Period.Compare", "Period.MarshalText", "Period.Months", "Period.String",
 	"Period.UnmarshalText", "PeriodOptions", "PeriodOptions.ExclusiveMax",
 	"PeriodOptions.ExclusiveMin", "PeriodOptions.Max", "PeriodOptions.MaxLength",
 	"PeriodOptions.Min", "PeriodOptions.MinLength", "PeriodOptions.MultipleOf", "PeriodParser",
 	"PeriodParser.Parse", "PeriodParser.Valid", "PeriodParser.Violation", "RangeError",
-	"RangeError.Error", "RangeError.Field", "Reason", "ReasonComponent", "ReasonDay",
-	"ReasonDesignator", "ReasonDigit", "ReasonEmpty", "ReasonEnd", "ReasonFractionLength",
-	"ReasonHour", "ReasonLeapSecond", "ReasonMagnitude", "ReasonMinute", "ReasonMonth",
-	"ReasonMonthsRange", "ReasonOffset", "ReasonOffsetHour", "ReasonOffsetMinute", "ReasonOrder",
+	"RangeError.Error", "RangeError.Field", "Limit", "LimitError", "LimitError.Bound", "LimitError.Error", "LimitError.Index",
+	"LimitError.Limit", "LimitFractionLength", "LimitMagnitude", "LimitMonthsRange", "ParserError",
+	"Reason", "ReasonComponent", "ReasonDay",
+	"ReasonDesignator", "ReasonDigit", "ReasonEmpty", "ReasonEnd", "ReasonHour",
+	"ReasonLeapSecond", "ReasonMinute", "ReasonMonth", "ReasonOffset", "ReasonOffsetHour", "ReasonOffsetMinute", "ReasonOrder",
 	"ReasonSecond", "ReasonSeparator", "ReasonTrailing", "TextError", "TextError.Error",
 	"TextError.Reason", "TextReason", "TextReasonMagnitude", "TextReasonOffsetRange",
 	"TextReasonOffsetSeconds", "TextReasonYear", "UnknownOffset", "ValidDate", "ValidDateTime",
@@ -285,8 +286,9 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[datetime.DateTimeParser](), reflect.Struct, "DateTimeParser"},
 		{reflect.TypeFor[datetime.DurationParser](), reflect.Struct, "DurationParser"},
 		{reflect.TypeFor[datetime.PeriodParser](), reflect.Struct, "PeriodParser"},
-		{reflect.TypeFor[datetime.ParseError](), reflect.Struct, "ParseError"},
+		{reflect.TypeFor[datetime.SyntaxError](), reflect.Struct, "SyntaxError"},
 		{reflect.TypeFor[datetime.ConstraintError](), reflect.Struct, "ConstraintError"},
+		{reflect.TypeFor[datetime.LimitError](), reflect.Struct, "LimitError"},
 		{reflect.TypeFor[datetime.TextError](), reflect.Struct, "TextError"},
 		{reflect.TypeFor[datetime.RangeError](), reflect.Struct, "RangeError"},
 	} {
@@ -295,10 +297,10 @@ func TestTheKindOfEachName(t *testing.T) {
 		}
 	}
 	for _, c := range []any{datetime.ReasonDigit, datetime.ReasonSeparator, datetime.ReasonOffset, datetime.ReasonEnd,
-		datetime.ReasonTrailing, datetime.ReasonFractionLength, datetime.ReasonMonth, datetime.ReasonDay, datetime.ReasonHour,
+		datetime.ReasonTrailing, datetime.ReasonMonth, datetime.ReasonDay, datetime.ReasonHour,
 		datetime.ReasonMinute, datetime.ReasonSecond, datetime.ReasonLeapSecond, datetime.ReasonOffsetHour,
 		datetime.ReasonOffsetMinute, datetime.ReasonDesignator, datetime.ReasonComponent, datetime.ReasonOrder,
-		datetime.ReasonEmpty, datetime.ReasonMagnitude, datetime.ReasonMonthsRange} {
+		datetime.ReasonEmpty} {
 		if reflect.TypeOf(c) != reflect.TypeFor[datetime.Reason]() {
 			t.Errorf("%v is a %T", c, c)
 		}
@@ -317,12 +319,12 @@ func TestTheKindOfEachName(t *testing.T) {
 		}
 	}
 	errorType := reflect.TypeFor[error]()
-	for _, value := range []any{datetime.ParseError{}, datetime.ConstraintError{}, datetime.TextError{}, datetime.RangeError{}} {
+	for _, value := range []any{datetime.SyntaxError{}, datetime.ConstraintError{}, datetime.LimitError{}, datetime.TextError{}, datetime.RangeError{}} {
 		if reflect.TypeOf(value).Implements(errorType) {
 			t.Errorf("a %T as a value is an error: only its pointer is", value)
 		}
 	}
-	for _, value := range []any{&datetime.ParseError{}, &datetime.ConstraintError{}, &datetime.TextError{}, &datetime.RangeError{}} {
+	for _, value := range []any{&datetime.SyntaxError{}, &datetime.ConstraintError{}, &datetime.LimitError{}, &datetime.TextError{}, &datetime.RangeError{}} {
 		if !reflect.TypeOf(value).Implements(errorType) {
 			t.Errorf("a %T is no error", value)
 		}
@@ -338,8 +340,11 @@ func TestTheKindOfEachName(t *testing.T) {
 		typ    reflect.Type
 		fields []field
 	}{
-		{reflect.TypeFor[datetime.ParseError](), []field{{"Reason", reflect.TypeFor[datetime.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
-		{reflect.TypeFor[datetime.ConstraintError](), []field{{"Constraint", reflect.TypeFor[datetime.Constraint]()}}},
+		{reflect.TypeFor[datetime.SyntaxError](), []field{{"Reason", reflect.TypeFor[datetime.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
+		{reflect.TypeFor[datetime.ConstraintError](), []field{{"Constraint", reflect.TypeFor[datetime.Constraint]()},
+			{"Bound", reflect.TypeFor[int]()}}},
+		{reflect.TypeFor[datetime.LimitError](), []field{{"Limit", reflect.TypeFor[datetime.Limit]()},
+			{"Bound", reflect.TypeFor[int64]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[datetime.TextError](), []field{{"Reason", reflect.TypeFor[datetime.TextReason]()}}},
 		{reflect.TypeFor[datetime.RangeError](), []field{{"Field", reflect.TypeFor[datetime.Field]()}}},
 		{reflect.TypeFor[datetime.DateOptions](), []field{{"Min", reflect.TypeFor[*datetime.Date]()},
@@ -420,8 +425,9 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[datetime.DateTimeParser](), []string{"Parse", "Valid", "Violation"}},
 		{reflect.TypeFor[datetime.DurationParser](), []string{"Parse", "Valid", "Violation"}},
 		{reflect.TypeFor[datetime.PeriodParser](), []string{"Parse", "Valid", "Violation"}},
-		{reflect.TypeFor[*datetime.ParseError](), []string{"Error"}},
+		{reflect.TypeFor[*datetime.SyntaxError](), []string{"Error"}},
 		{reflect.TypeFor[*datetime.ConstraintError](), []string{"Error"}},
+		{reflect.TypeFor[*datetime.LimitError](), []string{"Error"}},
 		{reflect.TypeFor[*datetime.TextError](), []string{"Error"}},
 		{reflect.TypeFor[*datetime.RangeError](), []string{"Error"}},
 	} {
@@ -438,7 +444,7 @@ func TestTheKindOfEachName(t *testing.T) {
 		err  func() error
 		want reflect.Type
 	}{
-		"ParseDate, a fault":    {func() error { _, err := datetime.ParseDate("a"); return err }, reflect.TypeFor[*datetime.ParseError]()},
+		"ParseDate, a fault":    {func() error { _, err := datetime.ParseDate("a"); return err }, reflect.TypeFor[*datetime.SyntaxError]()},
 		"ParseDuration, length": {func() error { _, err := datetime.ParseDuration(strings.Repeat("P", 65)); return err }, reflect.TypeFor[*datetime.ConstraintError]()},
 		"NewDate, a range":      {func() error { _, err := datetime.NewDate(1, 13, 1); return err }, reflect.TypeFor[*datetime.RangeError]()},
 		"DateTimeText, a year": {func() error {
@@ -472,8 +478,9 @@ func TestTheKindOfEachName(t *testing.T) {
 	}
 	// A parser is made by a function, and its error is no error of a text.
 	if _, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(-1)}); err == nil ||
-		reflect.TypeOf(err) == reflect.TypeFor[*datetime.ParseError]() ||
-		reflect.TypeOf(err) == reflect.TypeFor[*datetime.ConstraintError]() {
+		reflect.TypeOf(err) == reflect.TypeFor[*datetime.SyntaxError]() ||
+		reflect.TypeOf(err) == reflect.TypeFor[*datetime.ConstraintError]() ||
+		reflect.TypeOf(err) == reflect.TypeFor[*datetime.LimitError]() {
 		t.Errorf("NewDurationParser answers a %T for options of no parser", err)
 	}
 }

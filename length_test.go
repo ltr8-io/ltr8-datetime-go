@@ -69,7 +69,7 @@ func TestTheLengthIsInCodePoints(t *testing.T) {
 	}
 	if _, err := least.Parse("\U0001f600\U0001f600\U0001f600\U0001f600"); err == nil {
 		t.Error("four code points were read")
-	} else if _, ok := err.(*datetime.ParseError); !ok {
+	} else if _, ok := err.(*datetime.SyntaxError); !ok {
 		t.Errorf("four code points: %v, want a refusal for the form", err)
 	}
 }
@@ -82,7 +82,7 @@ func parseWith[T any](parse func(string) (T, error), text string) error {
 func checkRefusal(t *testing.T, name string, points int, over bool, err error) {
 	t.Helper()
 	_, byLength := err.(*datetime.ConstraintError)
-	_, byForm := err.(*datetime.ParseError)
+	_, byForm := err.(*datetime.SyntaxError)
 	switch {
 	case over && !byLength:
 		t.Errorf("%s, %d code points: %v, want a refusal for its length", name, points, err)

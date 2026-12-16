@@ -150,7 +150,7 @@ func TestAFaultIsReadAtItsOwnIndexAlone(t *testing.T) {
 		{"a time, an hour past 23", "24:00:00Z", 9, datetime.ReasonHour, 0, parseTime, datetime.ValidOffsetTime},
 		{"a time, an octet after the form", "10:00:00Zx", long, datetime.ReasonTrailing, 9, parseTime, datetime.ValidOffsetTime},
 		{"a time, an offset that is no offset", "10:00:00x", long, datetime.ReasonOffset, 8, parseTime, datetime.ValidOffsetTime},
-		{"a time, a fraction that is long", "10:00:00.1234567890Z", 20, datetime.ReasonFractionLength, 18, parseTime,
+		{"a time, a fraction that is long", "10:00:00.1234567890Z", 20, reasonFractionLength, 18, parseTime,
 			datetime.ValidOffsetTime},
 		{"a date-time, a letter for the separator", "2026-01-01x", long, datetime.ReasonSeparator, 10, parseDateTime,
 			datetime.ValidDateTime},
@@ -163,9 +163,9 @@ func TestAFaultIsReadAtItsOwnIndexAlone(t *testing.T) {
 	} {
 		text := guardedText(t, tc.prefix, tc.n)
 		refuses(t, tc.name, func() {
-			p, ok := tc.read(text).(*datetime.ParseError)
-			if !ok || p.Reason != tc.reason || p.Index != tc.index {
-				t.Errorf("%s: %v", tc.name, p)
+			reason, index, ok := readRefusal(tc.read(text))
+			if !ok || reason != tc.reason || index != tc.index {
+				t.Errorf("%s: %v %d", tc.name, reason, index)
 			}
 			if tc.valid(text) {
 				t.Errorf("%s: Valid", tc.name)
@@ -197,7 +197,7 @@ func TestUnmarshalTextReadsInPlace(t *testing.T) {
 	b := unsafe.Slice(unsafe.StringData(text), len(text))
 	refuses(t, "Date.UnmarshalText", func() {
 		var d datetime.Date
-		if p, ok := d.UnmarshalText(b).(*datetime.ParseError); !ok || p.Reason != datetime.ReasonTrailing || p.Index != 10 {
+		if p, ok := d.UnmarshalText(b).(*datetime.SyntaxError); !ok || p.Reason != datetime.ReasonTrailing || p.Index != 10 {
 			t.Errorf("%v", p)
 		}
 	})

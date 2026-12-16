@@ -174,7 +174,7 @@ func scanFields[T text](s T, k kind) (f fields, reason Reason, index int) {
 			return f, ReasonTrailing, i
 		}
 		if digits >= 10 {
-			return f, ReasonFractionLength, fractionAt + 9
+			return f, reasonFractionLength, fractionAt + 9
 		}
 	}
 	if k != kindTime {
@@ -373,7 +373,7 @@ func scanDuration[T text](s T) (nanos int64, reason Reason, index int) {
 				return 0, ReasonTrailing, j + 1
 			}
 			if digits >= 10 {
-				return 0, ReasonFractionLength, fractionAt + 9
+				return 0, reasonFractionLength, fractionAt + 9
 			}
 			return finishDuration(&m, negative)
 		default:
@@ -388,7 +388,7 @@ func scanDuration[T text](s T) (nanos int64, reason Reason, index int) {
 
 func finishDuration(m *magnitude, negative bool) (int64, Reason, int) {
 	if m.over >= 0 {
-		return 0, ReasonMagnitude, m.over
+		return 0, reasonMagnitude, m.over
 	}
 	if negative {
 		return -int64(m.total), "", 0
@@ -478,7 +478,7 @@ func scanPeriod[T text](s T) (months int64, reason Reason, index int) {
 
 func finishPeriod(m *magnitude, negative bool) (int64, Reason, int) {
 	if m.over >= 0 {
-		return 0, ReasonMonthsRange, m.over
+		return 0, reasonMonthsRange, m.over
 	}
 	if negative {
 		return -int64(m.total), "", 0

@@ -31,7 +31,7 @@ func FuzzRead(f *testing.F) {
 			}
 			if !ok1 {
 				if _, err := readError(r.name, text); err != nil {
-					if p, ok := err.(*datetime.ParseError); ok && (p.Index < 0 || p.Index > len(text)) {
+					if p, ok := err.(*datetime.SyntaxError); ok && (p.Index < 0 || p.Index > len(text)) {
 						t.Fatalf("%s %q: an index of %d", r.name, text, p.Index)
 					}
 				}

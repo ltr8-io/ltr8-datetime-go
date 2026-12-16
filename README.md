@@ -35,8 +35,8 @@ Nothing is released yet.
   `time.Time` holds one. `23:59:60Z` is refused as `LEAP_SECOND`, at the second. A second of 61 or
   more is refused as `SECOND`.
 - **A fraction of ten digits or more.** RFC 3339's `time-secfrac` is one or more digits, and a
-  nanosecond is nine. `10:00:00.1234567890Z` is refused as `FRACTION_LENGTH`, even where the digit
-  past the ninth is 0. A duration's fraction is held to nine digits as well.
+  nanosecond is nine. `10:00:00.1234567890Z` is refused as a `*LimitError` of `FRACTION_LENGTH`,
+  even where the digit past the ninth is 0. A duration's fraction is held to nine digits as well.
 - **A duration of more than 2^63 - 1 nanoseconds either side of zero**, since a `time.Duration`
   holds no more. `-9223372036854775808` nanoseconds is a `time.Duration` and has no text, which
   `DurationText` refuses.
@@ -72,7 +72,7 @@ d, err := datetime.ParseDate("2026-05-17")
 fmt.Println(d.Year(), d.Month(), d.Day(), err)
 
 _, err = datetime.ParseDate("2026-02-30")
-var refusal *datetime.ParseError
+var refusal *datetime.SyntaxError
 if errors.As(err, &refusal) {
 	fmt.Println(refusal.Reason, refusal.Index)
 }
@@ -193,7 +193,7 @@ fmt.Println(p.Months(), p, err)
 
 ## What it refuses
 
-A text that is no value gives a `*ParseError`, which `errors.As` and `errors.AsType` find. Its
+A text that is no value gives a `*SyntaxError`, which `errors.As` and `errors.AsType` find. Its
 `Reason` is the same in every port of the project, and its `Index` counts octets from the start of
 the text given. A text that breaks two rules is refused for the first that the contract's order
 meets.
@@ -205,7 +205,6 @@ meets.
 | `OFFSET` | time, date-time | neither a fraction nor an offset where one belongs |
 | `END` | all | the text ends where the form goes on |
 | `TRAILING` | all | a character after the form is complete |
-| `FRACTION_LENGTH` | time, date-time, duration | a fraction of ten digits or more |
 | `MONTH`, `DAY`, `HOUR`, `MINUTE`, `SECOND` | date, time, date-time | the field is outside its range, the day by the month and the year |
 | `LEAP_SECOND` | time, date-time | a second of 60 |
 | `OFFSET_HOUR`, `OFFSET_MINUTE` | time, date-time | an offset hour past 23 or minute past 59 |
@@ -213,10 +212,25 @@ meets.
 | `COMPONENT` | duration, period | a component that the format holds in the other: a year or a month in a duration, a day, a week or a time part in a period |
 | `ORDER` | duration, period | a designator out of order or repeated |
 | `EMPTY` | duration, period | no component at all |
-| `MAGNITUDE` | duration | more than 2^63 - 1 nanoseconds |
-| `MONTHS_RANGE` | period | months outside -2^31 to 2^31 - 1 |
 
-A minor version may add a reason; a caller that matches every reason keeps a default arm.
+A text past a limit is refused as a `*LimitError`, which `errors.As` finds as well. Its `Limit` is
+one of three, whose text is the suite's, its `Bound` is the limit's figure as an `int64`, and its
+`Index` is a `*SyntaxError`'s:
+
+| `Limit` | Where | What is past it | `Bound` |
+|---|---|---|---|
+| `LimitFractionLength`, `FRACTION_LENGTH` | time, date-time, duration | a fraction of ten digits or more | 9 digits |
+| `LimitMagnitude`, `MAGNITUDE` | duration | more than 2^63 - 1 nanoseconds either side of zero | 2^63 - 1 |
+| `LimitMonthsRange`, `MONTHS_RANGE` | period | months outside -2^31 to 2^31 - 1 | 2^31 - 1, or -2^31 of a negative period |
+
+No option moves a limit: a caller who needs the value stores it another way, or reads it with
+another reader. A `*ConstraintError` holds the figure that a length was held to as `Bound`, the
+`MinLength` or the `MaxLength` in code points, and -1 for any other option. A `*SyntaxError`, a
+`*ConstraintError` and a `*LimitError` are each a `ParserError`, an interface that these three alone
+implement, so `errors.As` with a `ParserError` finds any refusal of a read of the five formats. A
+`*TextError`, which a write gives, and a `*RangeError` are none of them, and a duration or a period
+refused when it is written keeps its `MAGNITUDE`. A minor version may add a reason, or a kind of
+refusal; a caller that matches every reason, or every kind, keeps a default arm.
 
 The message of an error says what is wrong and where, and **quotes none of the text**. The error
 holds no text and no value, so it is safe to log, and printing it with `%+v` or `%#v` shows none.
@@ -332,7 +346,7 @@ as a field, an element of a slice and a value of a map. A `Date` is also the key
 - `UnmarshalText` reads exactly as `ParseDate`, `ParseOffsetTime` and `ParsePeriod` do, under the
   default length. It refuses a text of more than 256 octets, the default's four times, without a
   read of it, counts one of 65 to 256, copies none and keeps nothing of the octets. A refusal is the
-  same `*ParseError` or `*ConstraintError`, and leaves the receiver as it was. No period that
+  same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No period that
   `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText` reads every
   one back. A text of more than 64 code points, which a parser with a raised `MaxLength` reads, is
   one of leading zeros, and a field that may hold one is a `string`.

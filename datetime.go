@@ -45,14 +45,14 @@ func dateTimeOf(f fields) time.Time {
 func parseDateTime[T text](s T) (time.Time, error) {
 	f, reason, index := scanFields(s, kindDateTime)
 	if reason != "" {
-		return time.Time{}, &ParseError{Reason: reason, Index: index, what: whatDateTime}
+		return time.Time{}, refuse(reason, index, whatDateTime, false)
 	}
 	return dateTimeOf(f), nil
 }
 
 // ParseDateTime reads a date-time as RFC 3339 section 5.6 writes one: a full-date, "T" or "t", and
 // a full-time as [ParseOffsetTime] reads it, so that a leap second and a fraction of ten digits or
-// more are refused, which the RFC admits. A refusal is a [*ParseError] and the time.Time beside it
+// more are refused, which the RFC admits. A refusal is a [*SyntaxError] and the time.Time beside it
 // is the zero one.
 //
 // The time.Time has the offset as it was written: time.UTC for "Z", "z" and "+00:00",
