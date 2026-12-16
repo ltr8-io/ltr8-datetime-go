@@ -259,8 +259,8 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 				continue
 			}
 			if !r.ok && r.which == "" {
-				if _, ok := err.(*datetime.ParseError); !ok {
-					t.Errorf("%s: %q: %T %v, want a *ParseError", name, r.text, err, err)
+				if _, _, ok := readRefusal(err); !ok {
+					t.Errorf("%s: %q: %T %v, want a *SyntaxError or a *LimitError", name, r.text, err, err)
 				}
 			} else if !r.ok {
 				c, ok := err.(*datetime.ConstraintError)

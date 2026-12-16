@@ -3,6 +3,7 @@ package datetime_test
 import (
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestMessages(t *testing.T) {
 		{"10:00:00+00:60", func(s string) error { _, err := datetime.ParseOffsetTime(s); return err },
 			"datetime: not a time: an offset minute past 59, at byte 12"},
 		{"10:00:00.1234567890Z", func(s string) error { _, err := datetime.ParseOffsetTime(s); return err },
-			"datetime: not a time: a fraction of ten digits or more, at byte 18"},
+			"datetime: a time past a limit: a fraction of more than 9 digits, at byte 18"},
 		{"2026-01-01t10:00", func(s string) error { _, err := datetime.ParseDateTime(s); return err },
 			"datetime: not a date-time: the text ends where the form goes on, at byte 16"},
 		{"2026-01-01x10:00:00Z", func(s string) error { _, err := datetime.ParseDateTime(s); return err },
@@ -61,11 +62,11 @@ func TestMessages(t *testing.T) {
 		{"P1X", func(s string) error { _, err := datetime.ParseDuration(s); return err },
 			"datetime: not a duration: no designator where one belongs, at byte 2"},
 		{"PT9223372036.854775808S", func(s string) error { _, err := datetime.ParseDuration(s); return err },
-			"datetime: not a duration: more than 2^63 - 1 nanoseconds, at byte 2"},
+			"datetime: a duration past a limit: more than 2^63 - 1 nanoseconds, at byte 2"},
 		{"PT1S1", func(s string) error { _, err := datetime.ParseDuration(s); return err },
 			"datetime: not a duration: a character after the form is complete, at byte 4"},
 		{"P2147483648M", func(s string) error { _, err := datetime.ParsePeriod(s); return err },
-			"datetime: not a period: more than 32 bits of months, at byte 1"},
+			"datetime: a period past a limit: more than 32 bits of months, at byte 1"},
 		{"P1D", func(s string) error { _, err := datetime.ParsePeriod(s); return err },
 			"datetime: not a period: a component that the format does not hold, at byte 2"},
 		{"P", func(s string) error { _, err := datetime.ParsePeriod(s); return err },
@@ -82,7 +83,7 @@ func TestMessages(t *testing.T) {
 	}
 	// A reason that the library does not know is named by its text, and a value with no format by
 	// the word value.
-	if got := (&datetime.ParseError{Reason: "OTHER", Index: 3}).Error(); got != "datetime: not a value: OTHER, at byte 3" {
+	if got := (&datetime.SyntaxError{Reason: "OTHER", Index: 3}).Error(); got != "datetime: not a value: OTHER, at byte 3" {
 		t.Errorf("%q", got)
 	}
 }
@@ -99,7 +100,7 @@ func TestConstraintMessages(t *testing.T) {
 		datetime.ConstraintMultipleOf:     "datetime: the magnitude is not a whole multiple of MultipleOf",
 		"Other":                           "datetime: the text breaks Other",
 	} {
-		if got := (&datetime.ConstraintError{Constraint: c}).Error(); got != want {
+		if got := (&datetime.ConstraintError{Constraint: c, Bound: -1}).Error(); got != want {
 			t.Errorf("%s: %q, want %q", c, got, want)
 		}
 	}
@@ -125,8 +126,8 @@ func TestConstraintMessages(t *testing.T) {
 			t.Errorf("%q, want %q", field, want)
 		}
 	}
-	if got := (&datetime.ParseError{}).Error(); got != "datetime: not a value: no reason, at byte 0" {
-		t.Errorf("the zero ParseError says %q", got)
+	if got := (&datetime.SyntaxError{}).Error(); got != "datetime: not a value: no reason, at byte 0" {
+		t.Errorf("the zero SyntaxError says %q", got)
 	}
 	for field, want := range map[datetime.Field]string{
 		datetime.FieldYear:          "datetime: the year is outside what it can be",
@@ -143,12 +144,11 @@ func TestConstraintMessages(t *testing.T) {
 func TestTheNamesAreTheSuites(t *testing.T) {
 	for reason, want := range map[datetime.Reason]string{
 		datetime.ReasonDigit: "DIGIT", datetime.ReasonSeparator: "SEPARATOR", datetime.ReasonOffset: "OFFSET",
-		datetime.ReasonEnd: "END", datetime.ReasonTrailing: "TRAILING", datetime.ReasonFractionLength: "FRACTION_LENGTH",
+		datetime.ReasonEnd: "END", datetime.ReasonTrailing: "TRAILING",
 		datetime.ReasonMonth: "MONTH", datetime.ReasonDay: "DAY", datetime.ReasonHour: "HOUR", datetime.ReasonMinute: "MINUTE",
 		datetime.ReasonSecond: "SECOND", datetime.ReasonLeapSecond: "LEAP_SECOND", datetime.ReasonOffsetHour: "OFFSET_HOUR",
 		datetime.ReasonOffsetMinute: "OFFSET_MINUTE", datetime.ReasonDesignator: "DESIGNATOR",
 		datetime.ReasonComponent: "COMPONENT", datetime.ReasonOrder: "ORDER", datetime.ReasonEmpty: "EMPTY",
-		datetime.ReasonMagnitude: "MAGNITUDE", datetime.ReasonMonthsRange: "MONTHS_RANGE",
 	} {
 		if string(reason) != want {
 			t.Errorf("%q, want %q", reason, want)
@@ -252,14 +252,14 @@ func TestErrorsHoldNoText(t *testing.T) {
 	}
 }
 
-// A refusal is the *ParseError or the *ConstraintError itself, never wrapped, so that a type
+// A refusal is the *SyntaxError or the *ConstraintError itself, never wrapped, so that a type
 // assertion finds it, and so does errors.As.
 func TestErrorsAreFoundByType(t *testing.T) {
 	_, err := datetime.ParseDate("x")
-	if _, ok := err.(*datetime.ParseError); !ok {
+	if _, ok := err.(*datetime.SyntaxError); !ok {
 		t.Errorf("%T", err)
 	}
-	if p, ok := errors.AsType[*datetime.ParseError](err); !ok || p.Reason != datetime.ReasonDigit || p.Index != 0 {
+	if p, ok := errors.AsType[*datetime.SyntaxError](err); !ok || p.Reason != datetime.ReasonDigit || p.Index != 0 {
 		t.Errorf("%v", err)
 	}
 	_, err = datetime.ParseDuration(strings.Repeat("P", 65))
@@ -275,3 +275,97 @@ func TestErrorsAreFoundByType(t *testing.T) {
 		t.Errorf("%T", err)
 	}
 }
+
+// The reasons of the three limits as the tests that ask a text's reason name them: each is the
+// text of a [datetime.Limit], in the Reason type that those tests compare.
+const (
+	reasonFractionLength = datetime.Reason(datetime.LimitFractionLength)
+	reasonMagnitude      = datetime.Reason(datetime.LimitMagnitude)
+	reasonMonthsRange    = datetime.Reason(datetime.LimitMonthsRange)
+)
+
+// readRefusal is the reason and the index of a refusal of a text for its form or for a limit, which
+// are the two that a reason names.
+func readRefusal(err error) (datetime.Reason, int, bool) {
+	switch e := err.(type) {
+	case *datetime.SyntaxError:
+		return e.Reason, e.Index, true
+	case *datetime.LimitError:
+		return datetime.Reason(e.Limit), e.Index, true
+	}
+	return "", 0, false
+}
+
+// A Limit's text is the suite's, and its error holds the limit, its figure and its index.
+func TestTheLimitsAreTheSuites(t *testing.T) {
+	for limit, want := range map[datetime.Limit]string{
+		datetime.LimitFractionLength: "FRACTION_LENGTH", datetime.LimitMagnitude: "MAGNITUDE",
+		datetime.LimitMonthsRange: "MONTHS_RANGE",
+	} {
+		if string(limit) != want {
+			t.Errorf("%q, want %q", limit, want)
+		}
+	}
+	for _, tc := range []struct {
+		read  func() error
+		limit datetime.Limit
+		bound int64
+		index int
+	}{
+		{func() error { _, err := datetime.ParseOffsetTime("10:00:00.1234567890Z"); return err },
+			datetime.LimitFractionLength, 9, 18},
+		{func() error { _, err := datetime.ParseDuration("PT9223372036854775808S"); return err },
+			datetime.LimitMagnitude, math.MaxInt64, 2},
+		{func() error { _, err := datetime.ParsePeriod("P2147483648M"); return err },
+			datetime.LimitMonthsRange, math.MaxInt32, 1},
+		{func() error { _, err := datetime.ParsePeriod("-P2147483649M"); return err },
+			datetime.LimitMonthsRange, math.MinInt32, 2},
+	} {
+		err := tc.read()
+		var limit *datetime.LimitError
+		if !errors.As(err, &limit) || limit.Limit != tc.limit || limit.Bound != tc.bound || limit.Index != tc.index {
+			t.Errorf("%v: %+v, want %s, %d, %d", err, limit, tc.limit, tc.bound, tc.index)
+			continue
+		}
+		var parser datetime.ParserError
+		if !errors.As(err, &parser) || parser != error(limit) {
+			t.Errorf("%v is no ParserError", err)
+		}
+	}
+}
+
+// Every refusal of a read is a ParserError, and a ConstraintError holds its length's bound, -1 for
+// any other option; a writer's refusal is none.
+func TestParserErrorAndBound(t *testing.T) {
+	for _, err := range []error{second(datetime.ParseDate("x")), second(datetime.ParseDuration("PT9223372036854775808S")),
+		second(datetime.ParseDuration(strings.Repeat("P", 65)))} {
+		var parser datetime.ParserError
+		if !errors.As(err, &parser) {
+			t.Errorf("%v is no ParserError", err)
+		}
+	}
+	var text datetime.ParserError
+	if errors.As(&datetime.TextError{}, &text) || errors.As(&datetime.RangeError{}, &text) {
+		t.Error("a writer's or a field's refusal is a ParserError")
+	}
+	long, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(3), MaxLength: new(10)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]int{"P": 3, "PT" + strings.Repeat("0", 20) + "1S": 10} {
+		var c *datetime.ConstraintError
+		if _, err := long.Parse(text); !errors.As(err, &c) || c.Bound != want {
+			t.Errorf("%.12q: %v, want Bound %d", text, c, want)
+		}
+	}
+	other, err := datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: new(time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c *datetime.ConstraintError
+	if _, err := other.Parse("PT1S"); !errors.As(err, &c) || c.Bound != -1 {
+		t.Errorf("%v, want Bound -1", c)
+	}
+}
+
+func second[T any](_ T, err error) error { return err }

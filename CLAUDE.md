@@ -213,10 +213,12 @@ Each is easy to break silently; the test that holds it is named.
   `TestTheBytesOfAnOddOffset`). No array of a function is large enough to be `//go:noinline`: the
   largest, a buffer of 40 octets, is on the stack.
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
-  `TestConstraintMessages`). A refusal is the `*ParseError`, `*ConstraintError`, `*TextError` or
+  `TestConstraintMessages`). A refusal is the `*SyntaxError`, `*ConstraintError`, `*TextError` or
   `*RangeError` itself, never wrapped (`TestErrorsAreFoundByType`).
 - **The reasons and the constraints are named as the suite names them**
-  (`TestTheNamesAreTheSuites`).
+  (`TestTheNamesAreTheSuites`). A text past a limit is a `*LimitError`, which holds the limit and
+  its figure (`TestTheLimitsAreTheSuites`). Every refusal of a read is a `ParserError`, and a
+  `*ConstraintError` holds its length's bound (`TestParserErrorAndBound`).
 - **What the README says of the host's reads is run**, each claim by a test, and the counts over
   the suite are asserted (`TestWhatTimeParseReads`, `TestWhatFormatWrites`,
   `TestWhatParseDurationReads`, `TestWhatTheHostsJSONReadsAndWrites`, `TestEqualityOfTimes`,

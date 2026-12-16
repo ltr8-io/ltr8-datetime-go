@@ -130,7 +130,7 @@ func offsetTimeOf(f fields) OffsetTime {
 func parseOffsetTime[T text](s T) (OffsetTime, error) {
 	f, reason, index := scanFields(s, kindTime)
 	if reason != "" {
-		return OffsetTime{}, &ParseError{Reason: reason, Index: index, what: whatTime}
+		return OffsetTime{}, refuse(reason, index, whatTime, false)
 	}
 	return offsetTimeOf(f), nil
 }
@@ -139,8 +139,9 @@ func parseOffsetTime[T text](s T) (OffsetTime, error) {
 // in two digits each, ":" between them, a "." and one or more digits for a fraction, and an offset:
 // "Z" or "z", or "+" or "-" and an hour and a minute in two digits each, with a ":". The offset
 // reaches 23:59. A fraction has at most nine digits, and a leap second, 60, is refused: both are
-// admitted by the RFC and refused by the library. A refusal is a [*ParseError] and the OffsetTime
-// beside it is the zero one, which is a time and not the sign of an error.
+// admitted by the RFC and refused by the library. A refusal is a [*SyntaxError], or a [*LimitError]
+// for a fraction of ten digits or more, and the OffsetTime beside it is the zero one, which is a
+// time and not the sign of an error.
 //
 // The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
 // them. A character beyond ASCII is refused where it stands. A text is read as far as its first

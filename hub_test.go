@@ -136,8 +136,32 @@ func marks(c suiteCase) (names []string) {
 	return names
 }
 
+// listedLimits are the refusals that the hub's README lists under "The limits", by their reason,
+// and the formats each reads. A refusal for one is a *datetime.LimitError, and no other is.
+var listedLimits = map[string][]string{}
+
+// readLimits reads the README's list of limits: a row of a table of Refusal, Reads, What it holds
+// and Bound, in the section of that name.
+func readLimits(readme string) map[string][]string {
+	limits := map[string][]string{}
+	_, after, ok := strings.Cut(readme, "\n## The limits\n")
+	if !ok {
+		return limits
+	}
+	section, _, _ := strings.Cut(after, "\n## ")
+	for _, m := range regexp.MustCompile("(?m)^\\| `([A-Z_]+)` \\| ([^|]+) \\| [^|]+ \\| [^|]+ \\|$").FindAllStringSubmatch(section, -1) {
+		for _, name := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(m[2], -1) {
+			limits[m[1]] = append(limits[m[1]], name[1])
+		}
+	}
+	return limits
+}
+
 // judgeHub asks the library every case of the suite of the hub checked out at hub.
 func judgeHub(hub string) (*result, error) {
+	if readme, err := os.ReadFile(filepath.Join(hub, "conformance", "cases", "README.md")); err == nil {
+		listedLimits = readLimits(string(readme))
+	}
 	cases, err := readSuite(hub, formats)
 	res := &result{cases: len(cases), perFamily: map[string]int{}, perFormat: map[string]int{},
 		marked: map[string]int{}}
@@ -209,6 +233,12 @@ func TestHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkAgainstReadme(t, string(readme))
+	if want := map[string][]string{"FRACTION_LENGTH": {"date-time", "duration", "time"}, "MAGNITUDE": {"duration"},
+		"MONTHS_RANGE": {"period"}}; !maps.EqualFunc(listedLimits, want, func(a, b []string) bool {
+		return slices.Equal(slices.Sorted(slices.Values(a)), b)
+	}) {
+		t.Errorf("the README's limits are %v, want %v", listedLimits, want)
+	}
 	t.Logf("%d files, %d cases: %d ran, %d passed, %d skipped (%d of octets run, %d of an option below 0)",
 		res.files, res.cases, res.run, res.passed, res.skipped, res.octets, res.negative)
 }
@@ -586,8 +616,8 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 		if err == nil {
 			return false, negative, errors.New("the options make a parser, and the case refuses them")
 		}
-		if _, ok := err.(*datetime.ParseError); ok {
-			return false, negative, fmt.Errorf("the refusal of options is a ParseError: %w", err)
+		if _, ok := err.(*datetime.SyntaxError); ok {
+			return false, negative, fmt.Errorf("the refusal of options is a SyntaxError: %w", err)
 		}
 		if _, ok := err.(*datetime.ConstraintError); ok {
 			return false, negative, fmt.Errorf("the refusal of options is a ConstraintError: %w", err)
@@ -623,13 +653,38 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 	return false, negative, nil
 }
 
+// wantBound is the exact figure of a limit that a case is refused for: 9 digits of a fraction, the
+// greatest int64 of nanoseconds, and the months of a period, 2^31 - 1 or -2^31 where it is
+// negative.
+func wantBound(c suiteCase) int64 {
+	switch c.reason {
+	case "FRACTION_LENGTH":
+		return 9
+	case "MAGNITUDE":
+		return math.MaxInt64
+	}
+	if strings.HasPrefix(c.text, "-") {
+		return math.MinInt32
+	}
+	return math.MaxInt32
+}
+
 // judge holds one read of a text to the case.
 func judge(c suiteCase, f format, r namedRead, got any, err error) error {
 	switch {
-	case c.reason != "":
-		refusal, ok := err.(*datetime.ParseError)
+	case c.reason != "" && slices.Contains(listedLimits[c.reason], c.format):
+		refusal, ok := err.(*datetime.LimitError)
 		if !ok {
-			return fmt.Errorf("got %T %v, want a *ParseError for %s", err, err, c.reason)
+			return fmt.Errorf("got %T %v, want a *LimitError for %s", err, err, c.reason)
+		}
+		if string(refusal.Limit) != c.reason || refusal.Index != c.index || refusal.Bound != wantBound(c) {
+			return fmt.Errorf("refused for %s at %d with bound %d, want %s at %d", refusal.Limit, refusal.Index,
+				refusal.Bound, c.reason, c.index)
+		}
+	case c.reason != "":
+		refusal, ok := err.(*datetime.SyntaxError)
+		if !ok {
+			return fmt.Errorf("got %T %v, want a *SyntaxError for %s", err, err, c.reason)
 		}
 		if string(refusal.Reason) != c.reason || refusal.Index != c.index {
 			return fmt.Errorf("refused for %s at %d, want %s at %d", refusal.Reason, refusal.Index, c.reason, c.index)

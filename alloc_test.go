@@ -78,11 +78,8 @@ func reasonOfRefusal(format, text string) (datetime.Reason, bool) {
 	case "period":
 		_, err = datetime.ParsePeriod(text)
 	}
-	p, ok := err.(*datetime.ParseError)
-	if !ok {
-		return "", false
-	}
-	return p.Reason, true
+	reason, _, ok := readRefusal(err)
+	return reason, ok
 }
 
 func validOf(format string, text string) bool {
@@ -103,15 +100,15 @@ var reasonsOf = map[string][]datetime.Reason{
 	"date": {datetime.ReasonDigit, datetime.ReasonSeparator, datetime.ReasonEnd, datetime.ReasonTrailing, datetime.ReasonMonth,
 		datetime.ReasonDay},
 	"time": {datetime.ReasonDigit, datetime.ReasonSeparator, datetime.ReasonOffset, datetime.ReasonEnd, datetime.ReasonTrailing,
-		datetime.ReasonFractionLength, datetime.ReasonHour, datetime.ReasonMinute, datetime.ReasonSecond, datetime.ReasonLeapSecond,
+		reasonFractionLength, datetime.ReasonHour, datetime.ReasonMinute, datetime.ReasonSecond, datetime.ReasonLeapSecond,
 		datetime.ReasonOffsetHour, datetime.ReasonOffsetMinute},
 	"date-time": {datetime.ReasonDigit, datetime.ReasonSeparator, datetime.ReasonOffset, datetime.ReasonEnd, datetime.ReasonTrailing,
-		datetime.ReasonFractionLength, datetime.ReasonMonth, datetime.ReasonDay, datetime.ReasonHour, datetime.ReasonMinute,
+		reasonFractionLength, datetime.ReasonMonth, datetime.ReasonDay, datetime.ReasonHour, datetime.ReasonMinute,
 		datetime.ReasonSecond, datetime.ReasonLeapSecond, datetime.ReasonOffsetHour, datetime.ReasonOffsetMinute},
 	"duration": {datetime.ReasonDigit, datetime.ReasonDesignator, datetime.ReasonComponent, datetime.ReasonOrder, datetime.ReasonEnd,
-		datetime.ReasonTrailing, datetime.ReasonEmpty, datetime.ReasonFractionLength, datetime.ReasonMagnitude},
+		datetime.ReasonTrailing, datetime.ReasonEmpty, reasonFractionLength, reasonMagnitude},
 	"period": {datetime.ReasonDigit, datetime.ReasonDesignator, datetime.ReasonComponent, datetime.ReasonOrder, datetime.ReasonEnd,
-		datetime.ReasonTrailing, datetime.ReasonEmpty, datetime.ReasonMonthsRange},
+		datetime.ReasonTrailing, datetime.ReasonEmpty, reasonMonthsRange},
 }
 
 // Every reason of every format is among the refused texts, so that the tests that follow cover
@@ -122,7 +119,7 @@ func TestEveryReasonHasAText(t *testing.T) {
 		for _, text := range texts {
 			r, ok := reasonOfRefusal(format, text)
 			if !ok {
-				t.Errorf("%s %q is not refused by a *ParseError", format, text)
+				t.Errorf("%s %q is not refused by a *SyntaxError", format, text)
 			}
 			seen[r] = true
 		}

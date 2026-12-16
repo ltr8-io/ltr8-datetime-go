@@ -18,7 +18,7 @@ func ExampleParseDate() {
 	fmt.Println(d.Year(), d.Month(), d.Day(), err)
 
 	_, err = datetime.ParseDate("2026-02-30")
-	var refusal *datetime.ParseError
+	var refusal *datetime.SyntaxError
 	if errors.As(err, &refusal) {
 		fmt.Println(refusal.Reason, refusal.Index)
 	}

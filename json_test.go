@@ -149,10 +149,10 @@ func TestUnmarshalTextRefusalsLeaveTheReceiver(t *testing.T) {
 			{"�026-01-01", datetime.ReasonDigit, 0, false}, {"2026-01-01" + strings.Repeat("0", 1<<16), datetime.ReasonTrailing, 10, false}},
 			func(s string) error { return date.UnmarshalText([]byte(s)) }, func() bool { return date.String() == "2026-01-01" }},
 		{"an OffsetTime", []read{{"", datetime.ReasonEnd, 0, false}, {"10:00:60Z", datetime.ReasonLeapSecond, 6, false},
-			{"10:00:00.1234567890Z", datetime.ReasonFractionLength, 18, false}, {"10:00:00Zx", datetime.ReasonTrailing, 9, false}},
+			{"10:00:00.1234567890Z", reasonFractionLength, 18, false}, {"10:00:00Zx", datetime.ReasonTrailing, 9, false}},
 			func(s string) error { return clock.UnmarshalText([]byte(s)) }, func() bool { return clock.String() == "01:02:03.000000004+00:05" }},
 		{"a Period", []read{{"", datetime.ReasonEnd, 0, false}, {"P1D", datetime.ReasonComponent, 2, false},
-			{"P2147483648M", datetime.ReasonMonthsRange, 1, false}, {strings.Repeat("P", 65), "", 0, true},
+			{"P2147483648M", reasonMonthsRange, 1, false}, {strings.Repeat("P", 65), "", 0, true},
 			{"P" + strings.Repeat("0", 70) + "1M", "", 0, true}},
 			func(s string) error { return period.UnmarshalText([]byte(s)) }, func() bool { return period == datetime.NewPeriod(7) }},
 	} {
@@ -163,7 +163,7 @@ func TestUnmarshalTextRefusalsLeaveTheReceiver(t *testing.T) {
 				if !ok || c.Constraint != datetime.ConstraintMaxLength {
 					t.Errorf("%s %.20q: %v", tc.name, r.text, err)
 				}
-			} else if p, ok := err.(*datetime.ParseError); !ok || p.Reason != r.reason || p.Index != r.index {
+			} else if reason, index, ok := readRefusal(err); !ok || reason != r.reason || index != r.index {
 				t.Errorf("%s %.20q: %v", tc.name, r.text, err)
 			}
 			if !tc.after() {
@@ -248,7 +248,7 @@ func TestJSONOfWhatIsNoUnicode(t *testing.T) {
 		"{\"date\":\"2026-01-01\xff\"}"} {
 		var v document
 		err := json.Unmarshal([]byte(in), &v)
-		p, ok := errors.AsType[*datetime.ParseError](err)
+		p, ok := errors.AsType[*datetime.SyntaxError](err)
 		if !ok || (p.Reason != datetime.ReasonDigit && p.Reason != datetime.ReasonTrailing) {
 			t.Errorf("%q: %T %v", in, err, err)
 		}
@@ -265,7 +265,7 @@ func TestUnmarshalTextOfANonString(t *testing.T) {
 		if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok {
 			t.Errorf("%s: %T %v", in, err, err)
 		}
-		if _, ok := errors.AsType[*datetime.ParseError](err); ok {
+		if _, ok := errors.AsType[*datetime.SyntaxError](err); ok {
 			t.Errorf("%s: the value reached the read", in)
 		}
 	}
@@ -314,7 +314,7 @@ func TestNoPeriodIsWrittenLongerThanItIsRead(t *testing.T) {
 		t.Errorf("the longest is %q, %d octets", text, longest)
 	}
 	_, err := datetime.ParsePeriod("P")
-	if refusal, ok := err.(*datetime.ParseError); !ok || refusal.Reason != datetime.ReasonEmpty || refusal.Index != 1 {
+	if refusal, ok := err.(*datetime.SyntaxError); !ok || refusal.Reason != datetime.ReasonEmpty || refusal.Index != 1 {
 		t.Errorf("P alone: %v", err)
 	}
 }

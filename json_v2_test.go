@@ -32,7 +32,7 @@ func TestJSONV2(t *testing.T) {
 		if _, ok := errors.AsType[*jsontext.SyntacticError](err); !ok {
 			t.Errorf("%q: %T %v", in, err, err)
 		}
-		if _, ok := errors.AsType[*datetime.ParseError](err); ok {
+		if _, ok := errors.AsType[*datetime.SyntaxError](err); ok {
 			t.Errorf("%q: the text reached the read", in)
 		}
 		if w.D != a {
@@ -44,13 +44,13 @@ func TestJSONV2(t *testing.T) {
 	// error itself.
 	w := struct{ D datetime.Date }{a}
 	err := json.Unmarshal([]byte(`{"D":"2026-02-30"}`), &w)
-	if _, ok := err.(*datetime.ParseError); ok {
+	if _, ok := err.(*datetime.SyntaxError); ok {
 		t.Error("the refusal is the error itself")
 	}
 	if _, ok := errors.AsType[*json.SemanticError](err); !ok {
 		t.Errorf("%T %v", err, err)
 	}
-	refusal, ok := errors.AsType[*datetime.ParseError](err)
+	refusal, ok := errors.AsType[*datetime.SyntaxError](err)
 	if !ok || refusal.Reason != datetime.ReasonDay || refusal.Index != 8 {
 		t.Errorf("%v", err)
 	}

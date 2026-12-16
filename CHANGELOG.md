@@ -5,6 +5,17 @@ every port; its patch is this port's own.
 
 ## Unreleased
 
+- Changed: a text past a limit is refused as a `*LimitError`, which holds the `Limit`, its `Bound`
+  as an `int64` and its `Index`. `FRACTION_LENGTH`, `MAGNITUDE` and `MONTHS_RANGE` are the `Limit`s
+  `LimitFractionLength`, `LimitMagnitude` and `LimitMonthsRange`, and no longer a `Reason`:
+  `ReasonFractionLength`, `ReasonMagnitude` and `ReasonMonthsRange` are gone. A switch over the
+  kinds of refusal keeps a default arm. A refusal when a duration or a period is written keeps its
+  `TextReasonMagnitude`. (`Refs ltr8-io/ltr8-datetime#43`)
+- Changed: `*ParseError` is `*SyntaxError`, for all five formats. `ParserError` is an interface that
+  `*SyntaxError`, `*ConstraintError` and `*LimitError` alone implement, the target of `errors.As`
+  for any. `*ConstraintError` gains `Bound`, the `MinLength` or `MaxLength` a text was held to in
+  code points, and -1 for any other option. The conformance suite is pinned to the hub's `main` of
+  2026-12-16, whose README lists the three limits. (`Refs ltr8-io/ltr8-datetime#43`)
 - Added: the first implementation of dates, times and durations for Go (`Refs
   ltr8-io/ltr8-datetime#19`). The package `datetime` reads RFC 3339's full-date, full-time and
   date-time and XML Schema 1.1 Part 2's day-time and year-month durations, strictly, and writes

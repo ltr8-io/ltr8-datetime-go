@@ -1,14 +1,18 @@
 package datetime
 
-import "strconv"
+import (
+	"math"
+	"strconv"
+)
 
 // A Reason is why a text is refused as a date, a time, a date-time, a duration or a period. The
 // reasons are the same in every port of the library, and their text is the suite's. A later
 // version may add one, so a switch over a Reason has a default.
 //
 // Where a text has several faults the reason is the first that the contract's order meets: the
-// form from the left, then the length of a fraction, then each field, and for a duration or a
-// period the form, then the length of a fraction, then the magnitude.
+// form from the left, then each field, and for a duration or a period the form. A text past a limit
+// is refused as a [LimitError] and is no Reason: the length of a fraction, and a duration's or a
+// period's magnitude.
 type Reason string
 
 const (
@@ -26,9 +30,6 @@ const (
 	// ReasonTrailing: a character after the form is complete. A duration is complete after its
 	// "W" or its "S", and a period after its "M". The index is that character.
 	ReasonTrailing Reason = "TRAILING"
-	// ReasonFractionLength: a fraction of ten digits or more, which RFC 3339 and XML Schema admit
-	// and this library refuses. The index is the tenth digit.
-	ReasonFractionLength Reason = "FRACTION_LENGTH"
 	// ReasonMonth: a month outside 01 to 12. The index is its first digit.
 	ReasonMonth Reason = "MONTH"
 	// ReasonDay: a day outside 01 to the length of the month, in the proleptic Gregorian calendar,
@@ -59,13 +60,14 @@ const (
 	ReasonOrder Reason = "ORDER"
 	// ReasonEmpty: no component, as in "P", "-P", "PT" and "-PT". The index is the text's length.
 	ReasonEmpty Reason = "EMPTY"
-	// ReasonMagnitude: a duration of more than 2^63 - 1 nanoseconds either side of zero, which no
-	// time.Duration holds. The index is the first digit of the component that carries the sum past
-	// it.
-	ReasonMagnitude Reason = "MAGNITUDE"
-	// ReasonMonthsRange: a period of more than 2147483647 months, or of less than -2147483648. The
-	// index is the first digit of the component that carries the sum past it.
-	ReasonMonthsRange Reason = "MONTHS_RANGE"
+)
+
+// The reasons of a text past a limit, which a scan answers as a reason and which [LimitError] holds
+// as a [Limit]. They are no [Reason] that a caller sees.
+const (
+	reasonFractionLength Reason = "FRACTION_LENGTH"
+	reasonMagnitude      Reason = "MAGNITUDE"
+	reasonMonthsRange    Reason = "MONTHS_RANGE"
 )
 
 // The five things that a text is read as, which a message names.
@@ -77,10 +79,10 @@ const (
 	whatPeriod   = "period"
 )
 
-// A ParseError is the refusal of a text that is no date, time, date-time, duration or period of
+// A SyntaxError is the refusal of a text that is no date, time, date-time, duration or period of
 // the library. It holds nothing of the text, and its message quotes none of it, so it is safe to
 // log.
-type ParseError struct {
+type SyntaxError struct {
 	// Reason is why the text is refused.
 	Reason Reason
 	// Index counts bytes from the start of the text given, and the bytes before it are the text's,
@@ -92,30 +94,27 @@ type ParseError struct {
 }
 
 var syntaxMessages = map[Reason]string{
-	ReasonDigit:          "no digit where one belongs",
-	ReasonSeparator:      "not the separator that belongs there",
-	ReasonOffset:         "neither a fraction nor an offset where one belongs",
-	ReasonEnd:            "the text ends where the form goes on",
-	ReasonTrailing:       "a character after the form is complete",
-	ReasonFractionLength: "a fraction of ten digits or more",
-	ReasonMonth:          "a month outside 01 to 12",
-	ReasonDay:            "a day that the month does not have",
-	ReasonHour:           "an hour past 23",
-	ReasonMinute:         "a minute past 59",
-	ReasonSecond:         "a second past 60",
-	ReasonLeapSecond:     "a leap second, which this library refuses",
-	ReasonOffsetHour:     "an offset hour past 23",
-	ReasonOffsetMinute:   "an offset minute past 59",
-	ReasonDesignator:     "no designator where one belongs",
-	ReasonComponent:      "a component that the format does not hold",
-	ReasonOrder:          "a designator out of order or repeated",
-	ReasonEmpty:          "no component",
-	ReasonMagnitude:      "more than 2^63 - 1 nanoseconds",
-	ReasonMonthsRange:    "more than 32 bits of months",
+	ReasonDigit:        "no digit where one belongs",
+	ReasonSeparator:    "not the separator that belongs there",
+	ReasonOffset:       "neither a fraction nor an offset where one belongs",
+	ReasonEnd:          "the text ends where the form goes on",
+	ReasonTrailing:     "a character after the form is complete",
+	ReasonMonth:        "a month outside 01 to 12",
+	ReasonDay:          "a day that the month does not have",
+	ReasonHour:         "an hour past 23",
+	ReasonMinute:       "a minute past 59",
+	ReasonSecond:       "a second past 60",
+	ReasonLeapSecond:   "a leap second, which this library refuses",
+	ReasonOffsetHour:   "an offset hour past 23",
+	ReasonOffsetMinute: "an offset minute past 59",
+	ReasonDesignator:   "no designator where one belongs",
+	ReasonComponent:    "a component that the format does not hold",
+	ReasonOrder:        "a designator out of order or repeated",
+	ReasonEmpty:        "no component",
 }
 
 // Error says what is wrong and where, and quotes none of the text.
-func (e *ParseError) Error() string {
+func (e *SyntaxError) Error() string {
 	what, ok := syntaxMessages[e.Reason]
 	switch {
 	case e.Reason == "":
@@ -128,6 +127,90 @@ func (e *ParseError) Error() string {
 		name = "value"
 	}
 	return "datetime: not a " + name + ": " + what + ", at byte " + strconv.Itoa(e.Index)
+}
+
+// A Limit is a bound that no option moves, which a text is past: a caller must store the value
+// another way, or read it with another reader. Its text is the suite's. A later version may add
+// one, so a switch over a Limit has a default.
+type Limit string
+
+const (
+	// LimitFractionLength: a fraction of ten digits or more, where a fraction holds nine at most,
+	// which RFC 3339 and XML Schema admit and this library refuses. Of a time, a date-time and a
+	// duration. The index is the tenth digit.
+	LimitFractionLength Limit = "FRACTION_LENGTH"
+	// LimitMagnitude: a duration of more than 2^63 - 1 nanoseconds either side of zero, which no
+	// time.Duration holds. The index is the first digit of the component that carries the sum past
+	// it.
+	LimitMagnitude Limit = "MAGNITUDE"
+	// LimitMonthsRange: a period of more than 2147483647 months, or of less than -2147483648. The
+	// index is the first digit of the component that carries the sum past it.
+	LimitMonthsRange Limit = "MONTHS_RANGE"
+)
+
+// A LimitError is the refusal of a text that is past a [Limit]. It holds nothing of the text, and
+// its message quotes none of it, so it is safe to log: the limit, its figure and an index.
+type LimitError struct {
+	// Limit is the limit that the text is past.
+	Limit Limit
+	// Bound is the limit's figure: 9 digits for [LimitFractionLength], 2^63 - 1 nanoseconds for
+	// [LimitMagnitude], and 2^31 - 1 months, or -2^31 where the period is negative, for
+	// [LimitMonthsRange].
+	Bound int64
+	// Index counts bytes from the start of the text given, as [SyntaxError]'s does.
+	Index int
+
+	what string
+}
+
+// Error says which limit the text is past and where, and quotes none of the text.
+func (e *LimitError) Error() string {
+	name := e.what
+	if name == "" {
+		name = "value"
+	}
+	what := string(e.Limit)
+	switch e.Limit {
+	case LimitFractionLength:
+		what = "a fraction of more than " + strconv.FormatInt(e.Bound, 10) + " digits"
+	case LimitMagnitude:
+		what = "more than 2^63 - 1 nanoseconds"
+	case LimitMonthsRange:
+		what = "more than 32 bits of months"
+	}
+	return "datetime: a " + name + " past a limit: " + what + ", at byte " + strconv.Itoa(e.Index)
+}
+
+// A ParserError is a refusal of a read of any of the five formats: a [*SyntaxError], a
+// [*ConstraintError] or a [*LimitError], and no other type implements it. The refusal of writing a
+// value, a [*TextError], and of making one from fields, a [*RangeError], are none. A caller finds
+// any with errors.As and a pointer to a ParserError. A later version may add a kind of refusal, so
+// a type switch over a ParserError has a default.
+type ParserError interface {
+	error
+	parserError()
+}
+
+func (*SyntaxError) parserError()     {}
+func (*ConstraintError) parserError() {}
+func (*LimitError) parserError()      {}
+
+// refuse is the refusal of a text that a scan refused with a reason: a [LimitError] where the
+// reason is one of a limit, and a [SyntaxError] else. negative says that a period's text is.
+func refuse(reason Reason, index int, what string, negative bool) error {
+	switch reason {
+	case reasonFractionLength:
+		return &LimitError{Limit: LimitFractionLength, Bound: 9, Index: index, what: what}
+	case reasonMagnitude:
+		return &LimitError{Limit: LimitMagnitude, Bound: math.MaxInt64, Index: index, what: what}
+	case reasonMonthsRange:
+		bound := int64(math.MaxInt32)
+		if negative {
+			bound = math.MinInt32
+		}
+		return &LimitError{Limit: LimitMonthsRange, Bound: bound, Index: index, what: what}
+	}
+	return &SyntaxError{Reason: reason, Index: index, what: what}
 }
 
 // A Constraint is an option that a text or a value breaks. Its text is the name of the option's
@@ -168,9 +251,11 @@ type ConstraintError struct {
 	// Constraint is the option that is broken.
 	Constraint Constraint
 
-	// limit is the MinLength or the MaxLength a text broke, which is the caller's own argument,
-	// and 0 for any other option. Only Error reads it.
-	limit int
+	// Bound is the MinLength or the MaxLength, in code points, that a text broke, which is the
+	// caller's own argument or the default, and -1 for any other option. It is the option's figure
+	// and nothing of the text. A caller that builds the error sets Bound, since Go's zero value is
+	// 0, and -1 means none.
+	Bound int
 }
 
 // Error names the option that is broken.
@@ -278,8 +363,8 @@ func (e *RangeError) Error() string {
 // the caller's own argument or the default. An error made without one says the option alone.
 func (e *ConstraintError) lengthMessage(than, option string) string {
 	message := "datetime: the text is " + than + " than " + option
-	if e.limit > 0 {
-		message += ", " + strconv.Itoa(e.limit) + " code points"
+	if e.Bound >= 0 {
+		message += ", " + strconv.Itoa(e.Bound) + " code points"
 	}
 	return message
 }

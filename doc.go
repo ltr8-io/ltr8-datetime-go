@@ -10,9 +10,10 @@
 // and are read strictly by this package. A date ([Date]), a time with its offset ([OffsetTime])
 // and a period ([Period]) are types of the library, since the standard library has none that
 // holds them as they were written. [ParseDate], [ParseOffsetTime], [ParseDateTime],
-// [ParseDuration] and [ParsePeriod] read a text and refuse one that is none with a [*ParseError]
-// that says why and where. A parser made of options, such as [NewDurationParser], holds a read to
-// a length and a value to bounds, and refuses with a [*ConstraintError] that names the option.
+// [ParseDuration] and [ParsePeriod] read a text and refuse one that is none with a [*SyntaxError]
+// that says why and where, or with a [*LimitError] where it is past a limit. A parser made of
+// options, such as [NewDurationParser], holds a read to a length and a value to bounds, and refuses
+// with a [*ConstraintError] that names the option.
 // [Date.Text], [OffsetTime.String], [DateTimeText], [DurationText] and [Period.String] write.
 //
 // The offset "-00:00" of RFC 3339 section 4.3 as it was first published, where UTC is known and the

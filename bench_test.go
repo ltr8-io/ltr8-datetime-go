@@ -22,7 +22,7 @@ func benchOf(b *testing.B, text string, valid func(string) bool, wantReason date
 	case wantReason == "" && err != nil:
 		b.Fatalf("a text that reads is refused: %v", err)
 	case wantReason != "":
-		if p, ok := err.(*datetime.ParseError); !ok || p.Reason != wantReason {
+		if reason, _, ok := readRefusal(err); !ok || reason != wantReason {
 			b.Fatalf("%v, want %s", err, wantReason)
 		}
 	}
@@ -95,12 +95,12 @@ func BenchmarkValid(b *testing.B) {
 		// The dearest texts of a time and a date-time: a fraction of any length is walked to its
 		// end,
 		// so a refusal costs as much as the text is long. 1 MiB is the row to read the cost by.
-		{"time, a fraction of 1 KiB", longFraction(1<<10, "Z"), datetime.ValidOffsetTime, parseTime, datetime.ReasonFractionLength},
-		{"time, a fraction of 1 MiB", longFraction(1<<20, "Z"), datetime.ValidOffsetTime, parseTime, datetime.ReasonFractionLength},
+		{"time, a fraction of 1 KiB", longFraction(1<<10, "Z"), datetime.ValidOffsetTime, parseTime, reasonFractionLength},
+		{"time, a fraction of 1 MiB", longFraction(1<<20, "Z"), datetime.ValidOffsetTime, parseTime, reasonFractionLength},
 		{"time, a fraction of 1 MiB and no offset", longFraction(1<<20, ""), datetime.ValidOffsetTime, parseTime,
 			datetime.ReasonEnd},
 		{"date-time, a fraction of 1 MiB", "2026-05-17T" + longFraction(1<<20, "Z"), datetime.ValidDateTime, parseDateTime,
-			datetime.ReasonFractionLength},
+			reasonFractionLength},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			text := tc.text
