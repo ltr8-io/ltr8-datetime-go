@@ -99,8 +99,11 @@ func DateTimeText(t time.Time) (string, error) { return DateTimeTextAs(t, ZReadi
 // DateTimeTextAs is [DateTimeText] under the reading of Z that it is given: under
 // [ZReadingRFC3339] a known zero is "Z" and the unknown offset "-00:00". Pass the reading that the
 // date-time was read under, so that its text says what it said. A reading that is neither is
-// written as the default.
+// refused with an error, as the constructors of the parsers refuse it.
 func DateTimeTextAs(t time.Time, z ZReading) (string, error) {
+	if err := checkZReading(z); err != nil {
+		return "", err
+	}
 	year, month, day, hour, minute, second, nanosecond, offset := civilOf(t)
 	switch {
 	case year < 0 || year > 9999:

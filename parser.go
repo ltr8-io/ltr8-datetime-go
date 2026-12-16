@@ -264,8 +264,8 @@ func (p DateParser) Violation(d Date) (Constraint, bool) {
 
 // ---- OffsetTime ----
 
-// OffsetTimeOptions holds the options of an [OffsetTimeParser]. An option is unset where it is
-// nil, since 0 and a time of 00:00:00Z are values that a caller sets. The bounds are in the order
+// OffsetTimeOptions holds the options of an [OffsetTimeParser]. An option is unset where it is nil,
+// since 0 and a time of 00:00:00+00:00 are values that a caller sets. The bounds are in the order
 // of [OffsetTime.Compare]: the time of day at UTC, modulo a day.
 type OffsetTimeOptions struct {
 	// ZReading says what "Z" means: [ZReadingRFC9557], the zero value, or [ZReadingRFC3339]. It

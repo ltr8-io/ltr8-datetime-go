@@ -184,7 +184,8 @@ Each is easy to break silently; the test that holds it is named.
   `DateTimeTextAs`), as the hub's contract has it (ltr8-io/ltr8-datetime#24). `Z`, `z` and `-00:00`
   are the unknown offset and `+00:00` a known 0 under `ZReadingRFC9557`, the zero value; under
   `ZReadingRFC3339` `Z` is a known 0. A zero that is neither is refused by the constructor of the
-  parser (`TestAZReadingThatIsNeitherIsRefused`, `TestZReadingNames`). Each spelling is read under
+  parser (`TestAZReadingThatIsNeitherIsRefused`, `TestAZReadingThatIsNeitherIsRefusedByTheWriter`,
+  `TestZReadingNames`). Each spelling is read under
   each reading and the plain functions read the default (`TestEachReadingOfEachSpelling`); the
   reading moves no bound and no refusal (`TestTheReadingMovesNoBoundAndNoRefusal`). The plain
   writers write under the default, and a writer that takes the reading writes under either

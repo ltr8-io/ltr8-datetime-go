@@ -81,9 +81,9 @@ func utcOfDay(hour, minute, second, nanosecond, offset int) int64 {
 }
 
 // Compare orders two times by their time of day at UTC, the offset taken from each and the result
-// modulo a day. It is -1, 0 or 1, and 0 for two that are level and need not be equal: 10:00:00Z
-// and 11:00:00+01:00, or Z and -00:00. 01:00:00+02:00 is 23:00:00Z of the day before, and is after
-// 22:30:00Z.
+// modulo a day. It is -1, 0 or 1, and 0 for two that are level and need not be equal: 10:00:00Z and
+// 11:00:00+01:00, or Z and +00:00 under the default. 01:00:00+02:00 is 23:00:00Z of the day before,
+// and is after 22:30:00Z.
 func (t OffsetTime) Compare(other OffsetTime) int {
 	a, b := t.utcOfDay(), other.utcOfDay()
 	switch {

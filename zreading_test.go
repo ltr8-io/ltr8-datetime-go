@@ -230,7 +230,7 @@ func TestTheConstructionRuleOfAHostValue(t *testing.T) {
 		}
 	}
 	// The location is the mark, and a trip through JSON loses it: the time.Time of the host writes
-	// Z for a zero offset, which a read then gives as the unknown offset.
+	// Z for a zero offset, which the host's read gives as time.UTC, a known 0.
 	v := instant.In(datetime.UnknownOffset())
 	out, err := json.Marshal(v)
 	must(t, err)
@@ -255,5 +255,18 @@ func TestNewOffsetTimeTakesTheMark(t *testing.T) {
 	}
 	if _, err := datetime.NewOffsetTime(1, 2, 3, 0, 60, true); err == nil {
 		t.Error("an unknown offset of 60 minutes was made")
+	}
+}
+
+// DateTimeTextAs refuses a reading that is neither, with no text, and TextAs, which has no error to
+// give, writes the default.
+func TestAZReadingThatIsNeitherIsRefusedByTheWriter(t *testing.T) {
+	now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
+	if text, err := datetime.DateTimeTextAs(now, datetime.ZReading(2)); err == nil || text != "" {
+		t.Errorf("DateTimeTextAs of no reading wrote %q, %v", text, err)
+	}
+	v, _ := datetime.NewOffsetTime(10, 0, 0, 0, 0, true)
+	if got := v.TextAs(datetime.ZReading(2)); got != "10:00:00Z" {
+		t.Errorf("TextAs of no reading wrote %q, want the default", got)
 	}
 }
