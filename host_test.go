@@ -131,7 +131,7 @@ func TestWhatTimeParseReads(t *testing.T) {
 	}
 }
 
-// Format writes in silence what DateTimeText refuses, and writes -00:00 as Z.
+// Format writes in silence what DateTimeText refuses, and writes +00:00 as Z.
 func TestWhatFormatWrites(t *testing.T) {
 	accepted, _ := suiteTexts(t, "date-time")
 	differs := 0
@@ -146,13 +146,13 @@ func TestWhatFormatWrites(t *testing.T) {
 		}
 		if v.Format(time.RFC3339Nano) != written {
 			differs++
-			if !strings.HasSuffix(written, "-00:00") {
+			if !strings.HasSuffix(written, "+00:00") {
 				t.Errorf("%q: Format writes %q, the library %q", text, v.Format(time.RFC3339Nano), written)
 			}
 		}
 	}
-	if differs != 4 {
-		t.Errorf("Format differs for %d of the %d date-times read, which the README says are four, of -00:00", differs, len(accepted))
+	if differs != 3 {
+		t.Errorf("Format differs for %d of the %d date-times read, which the README says are three, of +00:00", differs, len(accepted))
 	}
 }
 

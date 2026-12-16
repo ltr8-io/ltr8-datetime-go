@@ -44,14 +44,46 @@ func ExampleParseDateTime() {
 	_, offset := t.Zone()
 	fmt.Println(t.UTC().Format(time.RFC3339), offset, err)
 
-	// -00:00 is RFC 3339's offset that is not known. The location tells it from Z.
-	u, _ := datetime.ParseDateTime("2026-05-17T10:00:00-00:00")
+	// Z is the offset that is not known, as RFC 9557 reads it, and +00:00 is a known 0. The
+	// location tells them apart.
 	z, _ := datetime.ParseDateTime("2026-05-17T10:00:00Z")
-	fmt.Println(u.Location() == datetime.UnknownOffset(), z.Location() == datetime.UnknownOffset(),
-		u.Equal(z))
+	plus, _ := datetime.ParseDateTime("2026-05-17T10:00:00+00:00")
+	fmt.Println(z.Location() == datetime.UnknownOffset(), plus.Location() == datetime.UnknownOffset(),
+		z.Equal(plus))
+
+	// RFC 3339 as first published reads Z as a known 0, and a parser takes that reading.
+	p, _ := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: datetime.ZReadingRFC3339})
+	old, _ := p.Parse("2026-05-17T10:00:00Z")
+	fmt.Println(old.Location() == time.UTC)
 	// Output:
 	// 1996-12-20T00:39:57Z -28800 <nil>
 	// true false true
+	// true
+}
+
+func ExampleDateTimeTextAs() {
+	// A Z is the unknown offset, and writes as a Z. +00:00 is a known 0, and writes as +00:00.
+	z, _ := datetime.ParseDateTime("2026-05-17T10:00:00Z")
+	text, _ := datetime.DateTimeText(z)
+	fmt.Println(text)
+
+	// Under RFC 3339 as first published, the unknown offset is -00:00 and a known 0 is Z.
+	text, _ = datetime.DateTimeTextAs(z, datetime.ZReadingRFC3339)
+	fmt.Println(text)
+
+	// A caller's own time.Time in UTC names an offset, and is a known 0.
+	now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
+	text, _ = datetime.DateTimeText(now)
+	fmt.Println(text)
+
+	// A bare instant, with no offset to name, is the unknown offset by the location.
+	text, _ = datetime.DateTimeText(now.In(datetime.UnknownOffset()))
+	fmt.Println(text)
+	// Output:
+	// 2026-05-17T10:00:00Z
+	// 2026-05-17T10:00:00-00:00
+	// 2026-05-17T10:00:00+00:00
+	// 2026-05-17T10:00:00Z
 }
 
 func ExampleParseDuration() {

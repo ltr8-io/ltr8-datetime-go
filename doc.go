@@ -14,13 +14,16 @@
 // that says why and where, or with a [*LimitError] where it is past a limit. A parser made of
 // options, such as [NewDurationParser], holds a read to a length and a value to bounds, and refuses
 // with a [*ConstraintError] that names the option.
-// [Date.Text], [OffsetTime.String], [DateTimeText], [DurationText] and [Period.String] write.
+// [Date.Text], [OffsetTime.String], [DateTimeText], [DurationText] and [Period.String] write, and
+// [OffsetTime.TextAs] and [DateTimeTextAs] write under a [ZReading].
 //
-// The offset "-00:00" of RFC 3339 section 4.3 as it was first published, where UTC is known and the
-// local offset is not (RFC 9557 section 2.2 replaces that text, and ltr8-io/ltr8-datetime#24 holds
-// the answer), is held by a [time.Time] as its location, [UnknownOffset]. The library never hands a
-// text to the standard library's time.Parse, time.ParseDuration or Format, which read and write
-// what the standards do not. The README names the differences.
+// The offset that is not known, where UTC is known and the local offset is not, is held by a
+// [time.Time] as its location, [UnknownOffset]. A trailing "Z" is that offset as RFC 9557 section
+// 2.2 reads it, and a known 0 as RFC 3339 section 4.3 as first published reads it: [ZReading] is
+// the option of the parsers and the writers that chooses, and RFC 9557's is the default
+// (ltr8-io/ltr8-datetime#24). The library never hands a text to the standard library's time.Parse,
+// time.ParseDuration or Format, which read and write what the standards do not. The README names
+// the differences.
 //
 // A text is a string, which holds any bytes, and an index counts bytes. One read serves a text and
 // its octets: every text read is ASCII, and the first character beyond it is refused where it

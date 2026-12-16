@@ -19,8 +19,10 @@ func appendDate(b []byte, year, month, day int) []byte {
 }
 
 // appendTime writes the time of a date-time or an OffsetTime: the fraction in the fewest digits
-// that state it and none for zero, "Z" for a known zero offset and "-00:00" for the unknown one.
-func appendTime(b []byte, hour, minute, second, nanosecond, offset int, unknown bool) []byte {
+// that state it and none for zero. An offset of zero is written as the reading of Z says: under
+// rfc9557 the unknown offset is "Z" and a known zero "+00:00", and under rfc3339 a known zero is
+// "Z" and the unknown offset "-00:00".
+func appendTime(b []byte, hour, minute, second, nanosecond, offset int, unknown bool, z ZReading) []byte {
 	b = append2(b, hour)
 	b = append(b, ':')
 	b = append2(b, minute)
@@ -40,10 +42,12 @@ func appendTime(b []byte, hour, minute, second, nanosecond, offset int, unknown 
 		b = append(b, digits[:n]...)
 	}
 	switch {
-	case unknown:
+	case unknown && z == ZReadingRFC3339:
 		return append(b, "-00:00"...)
-	case offset == 0:
+	case unknown, offset == 0 && z == ZReadingRFC3339:
 		return append(b, 'Z')
+	case offset == 0:
+		return append(b, "+00:00"...)
 	case offset < 0:
 		b = append(b, '-')
 		offset = -offset
