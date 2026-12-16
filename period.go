@@ -85,7 +85,8 @@ func parsePeriod[T text](s T, p PeriodParser) (Period, error) {
 // in bytes settles it: a period of more digits than that is led by zeros. [NewPeriodParser] raises
 // the limit to 512.
 //
-// A refusal is a [*SyntaxError] or a [*ConstraintError], and the Period beside it is the zero one.
+// A refusal is a [*SyntaxError], a [*LimitError] for months past 2^31 - 1 either side of zero, or a
+// [*ConstraintError], and the Period beside it is the zero one.
 func ParsePeriod(text string) (Period, error) { return PeriodParser{}.Parse(text) }
 
 // ValidPeriod reports whether [ParsePeriod] reads text. It allocates nothing, for a text that is

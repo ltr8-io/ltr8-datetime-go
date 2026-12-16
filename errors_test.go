@@ -100,7 +100,7 @@ func TestConstraintMessages(t *testing.T) {
 		datetime.ConstraintMultipleOf:     "datetime: the magnitude is not a whole multiple of MultipleOf",
 		"Other":                           "datetime: the text breaks Other",
 	} {
-		if got := (&datetime.ConstraintError{Constraint: c}).Error(); got != want {
+		if got := (&datetime.ConstraintError{Constraint: c, Bound: -1}).Error(); got != want {
 			t.Errorf("%s: %q, want %q", c, got, want)
 		}
 	}

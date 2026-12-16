@@ -253,7 +253,8 @@ type ConstraintError struct {
 
 	// Bound is the MinLength or the MaxLength, in code points, that a text broke, which is the
 	// caller's own argument or the default, and -1 for any other option. It is the option's figure
-	// and nothing of the text. An error that a caller builds with a Bound of 0 states none.
+	// and nothing of the text. A caller that builds the error sets Bound, since Go's zero value is
+	// 0, and -1 means none.
 	Bound int
 }
 
@@ -362,7 +363,7 @@ func (e *RangeError) Error() string {
 // the caller's own argument or the default. An error made without one says the option alone.
 func (e *ConstraintError) lengthMessage(than, option string) string {
 	message := "datetime: the text is " + than + " than " + option
-	if e.Bound > 0 {
+	if e.Bound >= 0 {
 		message += ", " + strconv.Itoa(e.Bound) + " code points"
 	}
 	return message

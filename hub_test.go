@@ -653,6 +653,22 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 	return false, negative, nil
 }
 
+// wantBound is the exact figure of a limit that a case is refused for: 9 digits of a fraction, the
+// greatest int64 of nanoseconds, and the months of a period, 2^31 - 1 or -2^31 where it is
+// negative.
+func wantBound(c suiteCase) int64 {
+	switch c.reason {
+	case "FRACTION_LENGTH":
+		return 9
+	case "MAGNITUDE":
+		return math.MaxInt64
+	}
+	if strings.HasPrefix(c.text, "-") {
+		return math.MinInt32
+	}
+	return math.MaxInt32
+}
+
 // judge holds one read of a text to the case.
 func judge(c suiteCase, f format, r namedRead, got any, err error) error {
 	switch {
@@ -661,7 +677,7 @@ func judge(c suiteCase, f format, r namedRead, got any, err error) error {
 		if !ok {
 			return fmt.Errorf("got %T %v, want a *LimitError for %s", err, err, c.reason)
 		}
-		if string(refusal.Limit) != c.reason || refusal.Index != c.index || refusal.Bound == 0 {
+		if string(refusal.Limit) != c.reason || refusal.Index != c.index || refusal.Bound != wantBound(c) {
 			return fmt.Errorf("refused for %s at %d with bound %d, want %s at %d", refusal.Limit, refusal.Index,
 				refusal.Bound, c.reason, c.index)
 		}

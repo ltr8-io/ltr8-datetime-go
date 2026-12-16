@@ -309,9 +309,9 @@ func NewOffsetTimeParser(options OffsetTimeOptions) (OffsetTimeParser, error) {
 }
 
 // Parse reads text as [ParseOffsetTime] does, under the options. A text that is no time is refused
-// with a [*SyntaxError], and a time that an option refuses with a [*ConstraintError], by the first
-// of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that it breaks. The OffsetTime beside
-// an error is the zero one.
+// with a [*SyntaxError] or a [*LimitError], and a time that an option refuses with a
+// [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that
+// it breaks. The OffsetTime beside an error is the zero one.
 func (p OffsetTimeParser) Parse(text string) (OffsetTime, error) {
 	t, err := parseOffsetTime(text)
 	if err != nil {
@@ -392,9 +392,9 @@ func NewDateTimeParser(options DateTimeOptions) (DateTimeParser, error) {
 }
 
 // Parse reads text as [ParseDateTime] does, under the options. A text that is no date-time is
-// refused with a [*SyntaxError], and a date-time that an option refuses with a [*ConstraintError],
-// by the first of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that it breaks. The
-// time.Time beside an error is the zero one.
+// refused with a [*SyntaxError] or a [*LimitError], and a date-time that an option refuses with a
+// [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that
+// it breaks. The time.Time beside an error is the zero one.
 func (p DateTimeParser) Parse(text string) (time.Time, error) {
 	f, reason, index := scanFields(text, kindDateTime)
 	if reason != "" {
@@ -624,9 +624,10 @@ func (p PeriodParser) violation(v Period) (Constraint, bool) { return p.violatio
 // Parse reads text as [ParsePeriod] does, under the options. A text whose length breaks one is
 // refused first, for that, with a [*ConstraintError]: a text of more than four times MaxLength in
 // octets, or of fewer octets than MinLength, is refused unread, and one between is counted. A text
-// that is no period is refused with a [*SyntaxError]. A period that an option refuses is refused
-// with a [*ConstraintError], by the first of Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf
-// that it breaks. The Period beside an error is the zero one.
+// that is no period is refused with a [*SyntaxError], or with a [*LimitError] where its months are
+// past a limit. A period that an option refuses is refused with a [*ConstraintError], by the first
+// of Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf that it breaks. The Period beside an error
+// is the zero one.
 func (p PeriodParser) Parse(text string) (Period, error) { return parsePeriod(text, p) }
 
 // Valid reports whether [PeriodParser.Parse] reads text. It allocates nothing, for a text that is

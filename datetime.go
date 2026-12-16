@@ -52,8 +52,8 @@ func parseDateTime[T text](s T) (time.Time, error) {
 
 // ParseDateTime reads a date-time as RFC 3339 section 5.6 writes one: a full-date, "T" or "t", and
 // a full-time as [ParseOffsetTime] reads it, so that a leap second and a fraction of ten digits or
-// more are refused, which the RFC admits. A refusal is a [*SyntaxError] and the time.Time beside it
-// is the zero one.
+// more are refused, which the RFC admits. A refusal is a [*SyntaxError], or a [*LimitError] for a
+// fraction of ten digits or more, and the time.Time beside it is the zero one.
 //
 // The time.Time has the offset as it was written: time.UTC for "Z", "z" and "+00:00",
 // [UnknownOffset] for "-00:00", and time.FixedZone of the offset for every other, which is never
