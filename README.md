@@ -22,8 +22,9 @@ is RFC 3339's, and XML Schema has none. What a trailing `Z` means is the reading
 (A time with an offset; ltr8-io/ltr8-datetime#24).
 
 It is the Go port of the ltr8-datetime project, one library in several languages, whose hub is
-[ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). The documentation of the ltr8
-libraries is published at https://ltr8.io.
+[ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). This port's page is
+https://ltr8.io/datetime/go/, and the documentation of the ltr8 libraries is published at
+https://ltr8.io.
 
 Nothing is released yet.
 
@@ -127,8 +128,8 @@ so the two texts read most of them differently, and the reading is an option, `Z
 
 The zero value of the option is the default, so a caller who sets nothing, and `ParseOffsetTime`
 and `ParseDateTime`, read as RFC 9557 does. The option refuses no text and moves no bound: the
-instant, every order and every bound are the same under both. **A `Z` read by this library is now
-the unknown offset**, and `Z` and `+00:00` are two values.
+instant, every order and every bound are the same under both. **A `Z` read by this library is the
+unknown offset** by default, and `Z` and `+00:00` are two values.
 
 The writer takes the same option, since a value does not keep it. `String` of an `OffsetTime`,
 `OffsetTime.MarshalText` and `DateTimeText` write under the default; `OffsetTime.TextAs` and

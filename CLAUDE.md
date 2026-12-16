@@ -99,8 +99,21 @@ is made here before that word, and **nothing asks the proxy or pkg.go.dev for th
 `go get`, `go install`, `go list -m` or `go mod download` of its path, and
 `GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*` and `GOPROXY=off` are set in every command, and GOPRIVATE
 stays until the first release. A Go port is tagged with a minor or major version only when every
-port of the project is ready, and with a patch when it is ready itself. The steps are the standards'
-`docs/port-setup.md`, Go, Release.
+port of the project is ready, and with a patch when it is ready itself.
+
+1. A pull request gives `CHANGELOG.md`'s `## Unreleased` section its version and day, and takes from
+   the README that nothing is released, with the `go get ltr8.io/datetime@v<version>` line in its
+   place. No file of the build changes. What is wrong in it cannot be mended after the tag, the day
+   among it.
+2. That pull request is merged, and CI is green for its merge commit on `main`, matched by SHA
+   (`gh run list --commit <sha>`).
+3. On the owner's word, that commit is tagged `v<version>`, and pushing the tag is the owner's own
+   act. A tag is never moved or used again: the proxy and `sum.golang.org` keep what they are given.
+4. After the tag, the proxy is asked once, which lists the version and brings it to pkg.go.dev:
+   `GOPROXY=proxy.golang.org go list -m ltr8.io/datetime@v<version>`.
+
+`docs/port-setup.md` of ltr8-io-standards, under Go, Release, lists the rest: why there is no
+`release.yml`, and how a bad version is retracted.
 
 ## Conventions
 
