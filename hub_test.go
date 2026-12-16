@@ -41,14 +41,14 @@ var formats = map[string]suiteFormat{
 		writes:      true,
 	},
 	"time": {
-		options:     withNames(bounds, "fraction_digits"),
+		options:     withNames(bounds, "fraction_digits", "z_reading"),
 		reasons:     dateTimeReasons,
 		constraints: withNames(bounds, "fraction_digits"),
 		indexed:     true,
 		writes:      true,
 	},
 	"date-time": {
-		options:     withNames(bounds, "fraction_digits"),
+		options:     withNames(bounds, "fraction_digits", "z_reading"),
 		reasons:     withNames(dateTimeReasons, "YEAR"),
 		constraints: withNames(bounds, "fraction_digits"),
 		indexed:     true,
@@ -76,15 +76,15 @@ var formats = map[string]suiteFormat{
 // format, as the hub's README counts them. A moved pin changes them, and shows here what it brings.
 var wantCases = map[string]int{
 	"choice-duration-forms": 16, "choice-fraction-length": 22, "choice-leap-second": 11, "choice-length-limit": 200,
-	"choice-span-range": 29, "choice-writing": 46, "date-fields": 428, "date-grammar": 122, "date-time-grammar": 192,
+	"choice-span-range": 29, "choice-writing": 46, "choice-z-reading": 812, "date-fields": 428, "date-grammar": 122, "date-time-grammar": 192,
 	"duration-grammar": 375, "duration-values": 43, "first-fault": 35, "fractions": 108, "host-patterns": 322,
 	"host-values": 328, "module-tables": 98, "octets": 444, "offsets": 72, "options": 513, "period-grammar": 158,
 	"period-values": 22, "rfc-examples": 9, "sampled": 399, "time-fields": 99, "time-grammar": 461,
 }
 
-var wantFormats = map[string]int{"date": 872, "time": 1177, "date-time": 843, "duration": 1061, "period": 599}
+var wantFormats = map[string]int{"date": 872, "time": 1549, "date-time": 1283, "duration": 1061, "period": 599}
 
-const wantCasesTotal = 4552
+const wantCasesTotal = 5364
 
 // The capabilities of the suite, and the cases that each marks.
 var wantMarked = map[string]int{"octets": 488, "lone_surrogates": 20, "YEAR": 8, "MAGNITUDE": 4, "MONTHS_RANGE": 2}
@@ -404,7 +404,7 @@ type format struct {
 	// read and write: the value a case states, and its text.
 	judge func(c suiteCase, got any) error
 	make  func(c suiteCase) (any, error)
-	text  func(v any) (string, error)
+	text  func(v any, z datetime.ZReading) (string, error)
 }
 
 type namedRead struct {
@@ -418,6 +418,7 @@ type optionValues struct {
 	minLength, maxLength, fractionDigits *int
 	min, exclusiveMin, max, exclusiveMax any
 	multipleOf                           any
+	zReading                             datetime.ZReading
 }
 
 func boxed[T any](f func(string) (T, error)) func(string) (any, error) {
@@ -457,11 +458,11 @@ var theFormats = map[string]format{
 		zero:  datetime.Date{},
 		judge: judgeDate,
 		make:  makeDate,
-		text:  func(v any) (string, error) { return v.(datetime.Date).Text() },
+		text:  func(v any, _ datetime.ZReading) (string, error) { return v.(datetime.Date).Text() },
 	},
 	"time": {
 		parser: func(o optionValues) (formatParser, error) {
-			p, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: o.fractionDigits,
+			p, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: o.zReading, FractionDigits: o.fractionDigits,
 				Min: ptr[datetime.OffsetTime](o.min), ExclusiveMin: ptr[datetime.OffsetTime](o.exclusiveMin),
 				Max: ptr[datetime.OffsetTime](o.max), ExclusiveMax: ptr[datetime.OffsetTime](o.exclusiveMax)})
 			if err != nil {
@@ -476,11 +477,11 @@ var theFormats = map[string]format{
 		zero:  datetime.OffsetTime{},
 		judge: judgeTime,
 		make:  makeTime,
-		text:  func(v any) (string, error) { return v.(datetime.OffsetTime).String(), nil },
+		text:  func(v any, z datetime.ZReading) (string, error) { return v.(datetime.OffsetTime).TextAs(z), nil },
 	},
 	"date-time": {
 		parser: func(o optionValues) (formatParser, error) {
-			p, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: o.fractionDigits,
+			p, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: o.zReading, FractionDigits: o.fractionDigits,
 				Min: ptr[time.Time](o.min), ExclusiveMin: ptr[time.Time](o.exclusiveMin),
 				Max: ptr[time.Time](o.max), ExclusiveMax: ptr[time.Time](o.exclusiveMax)})
 			if err != nil {
@@ -495,7 +496,7 @@ var theFormats = map[string]format{
 		zero:  time.Time{},
 		judge: judgeDateTime,
 		make:  makeDateTime,
-		text:  func(v any) (string, error) { return datetime.DateTimeText(v.(time.Time)) },
+		text:  func(v any, z datetime.ZReading) (string, error) { return datetime.DateTimeTextAs(v.(time.Time), z) },
 	},
 	"duration": {
 		parser: func(o optionValues) (formatParser, error) {
@@ -515,7 +516,7 @@ var theFormats = map[string]format{
 		zero:  time.Duration(0),
 		judge: judgeDuration,
 		make:  makeDuration,
-		text:  func(v any) (string, error) { return datetime.DurationText(v.(time.Duration)) },
+		text:  func(v any, _ datetime.ZReading) (string, error) { return datetime.DurationText(v.(time.Duration)) },
 	},
 	"period": {
 		parser: func(o optionValues) (formatParser, error) {
@@ -535,7 +536,7 @@ var theFormats = map[string]format{
 		zero:  datetime.Period{},
 		judge: judgePeriod,
 		make:  makePeriod,
-		text:  func(v any) (string, error) { return v.(datetime.Period).String(), nil },
+		text:  func(v any, _ datetime.ZReading) (string, error) { return v.(datetime.Period).String(), nil },
 	},
 }
 
@@ -590,7 +591,28 @@ func optionsOf(c suiteCase, keep func(name string) bool) (o optionValues, unhold
 			return o, false, false, fmt.Errorf("the option %s: %w", name, err)
 		}
 	}
+	if raw, ok := c.options["z_reading"]; ok && keep("z_reading") {
+		var name string
+		if err := json.Unmarshal(raw, &name); err != nil {
+			return o, false, false, err
+		}
+		switch name {
+		case "rfc9557":
+			o.zReading = datetime.ZReadingRFC9557
+		case "rfc3339":
+			o.zReading = datetime.ZReadingRFC3339
+		default:
+			return o, false, false, fmt.Errorf("a z_reading %q, which the contract does not name", name)
+		}
+	}
 	return o, unholdable, negative, nil
+}
+
+// zReadingOf is the reading of Z that a case names, or the default where it names none: the one its
+// writer is given, as the contract says.
+func zReadingOf(c suiteCase) (datetime.ZReading, error) {
+	o, _, _, err := optionsOf(c, func(name string) bool { return name == "z_reading" })
+	return o.zReading, err
 }
 
 func allOptions(string) bool { return true }
@@ -761,13 +783,18 @@ func judgeAccepted(c suiteCase, f format, got any) error {
 	if err := f.judge(c, got); err != nil {
 		return err
 	}
-	text, err := f.text(got)
+	z, err := zReadingOf(c)
+	if err != nil {
+		return err
+	}
+	text, err := f.text(got, z)
 	if err != nil || text != *c.written {
 		return fmt.Errorf("written %q, %v, want %q", text, err, *c.written)
 	}
 	// What is written is read again, with no option, as an equal value: a writer is not held to a
-	// limit of length, and no text it writes is longer than the default.
-	again, err := f.parser(optionValues{})
+	// limit of length, and no text it writes is longer than the default. It is read under the
+	// reading of Z that wrote it.
+	again, err := f.parser(optionValues{zReading: z})
 	if err != nil {
 		return err
 	}
@@ -799,7 +826,11 @@ func askValue(c suiteCase, f format) error {
 	if err != nil {
 		return fmt.Errorf("the value is not made: %w", err)
 	}
-	text, err := f.text(v)
+	z, err := zReadingOf(c)
+	if err != nil {
+		return err
+	}
+	text, err := f.text(v, z)
 	if c.written != nil {
 		if err != nil || text != *c.written {
 			return fmt.Errorf("written %q, %v, want %q", text, err, *c.written)

@@ -268,6 +268,9 @@ func (p DateParser) Violation(d Date) (Constraint, bool) {
 // nil, since 0 and a time of 00:00:00Z are values that a caller sets. The bounds are in the order
 // of [OffsetTime.Compare]: the time of day at UTC, modulo a day.
 type OffsetTimeOptions struct {
+	// ZReading says what "Z" means: [ZReadingRFC9557], the zero value, or [ZReadingRFC3339]. It
+	// refuses no text and moves no bound.
+	ZReading ZReading
 	// FractionDigits admits a fraction that is a whole number of 10^-n seconds, n being 0 to 9.
 	FractionDigits *int
 	// Min admits the time and the times after it.
@@ -287,6 +290,7 @@ type OffsetTimeOptions struct {
 type OffsetTimeParser struct {
 	b      bounds[int64]
 	digits int8 // FractionDigits plus one, or 0 where it is unset.
+	z      ZReading
 }
 
 func offsetTimeKey(t OffsetTime) int64 { return t.utcOfDay() }
@@ -296,6 +300,9 @@ func offsetTimeKey(t OffsetTime) int64 { return t.utcOfDay() }
 // after the upper, or at it where either is exclusive, in the order of [OffsetTime.Compare]. The
 // OffsetTimeParser beside an error is the zero one.
 func NewOffsetTimeParser(options OffsetTimeOptions) (OffsetTimeParser, error) {
+	if err := checkZReading(options.ZReading); err != nil {
+		return OffsetTimeParser{}, err
+	}
 	digits, err := digitsOf(options.FractionDigits)
 	if err != nil {
 		return OffsetTimeParser{}, err
@@ -305,7 +312,7 @@ func NewOffsetTimeParser(options OffsetTimeOptions) (OffsetTimeParser, error) {
 	if err != nil {
 		return OffsetTimeParser{}, err
 	}
-	return OffsetTimeParser{b: b, digits: digits}, nil
+	return OffsetTimeParser{b: b, digits: digits, z: options.ZReading}, nil
 }
 
 // Parse reads text as [ParseOffsetTime] does, under the options. A text that is no time is refused
@@ -313,7 +320,7 @@ func NewOffsetTimeParser(options OffsetTimeOptions) (OffsetTimeParser, error) {
 // [*ConstraintError], by the first of FractionDigits, Min, ExclusiveMin, Max and ExclusiveMax that
 // it breaks. The OffsetTime beside an error is the zero one.
 func (p OffsetTimeParser) Parse(text string) (OffsetTime, error) {
-	t, err := parseOffsetTime(text)
+	t, err := parseOffsetTime(text, p.z)
 	if err != nil {
 		return OffsetTime{}, err
 	}
@@ -352,6 +359,9 @@ func (p OffsetTimeParser) Violation(t OffsetTime) (Constraint, bool) {
 // bounds are instants, which [time.Time.Compare] orders: a bound's offset and its zone change
 // nothing, and a monotonic clock reading that it holds is not read.
 type DateTimeOptions struct {
+	// ZReading says what "Z" means: [ZReadingRFC9557], the zero value, or [ZReadingRFC3339]. It
+	// refuses no text and moves no bound.
+	ZReading ZReading
 	// FractionDigits admits a fraction that is a whole number of 10^-n seconds, n being 0 to 9.
 	FractionDigits *int
 	// Min admits the instant and the instants after it.
@@ -371,6 +381,7 @@ type DateTimeOptions struct {
 type DateTimeParser struct {
 	b      bounds[instant]
 	digits int8
+	z      ZReading
 }
 
 func instantOf(t time.Time) instant { return instant{sec: t.Unix(), nsec: t.Nanosecond()} }
@@ -379,6 +390,9 @@ func instantOf(t time.Time) instant { return instant{sec: t.Unix(), nsec: t.Nano
 // [NewOffsetTimeParser] does, with the bounds in the order of the instant. The DateTimeParser
 // beside an error is the zero one.
 func NewDateTimeParser(options DateTimeOptions) (DateTimeParser, error) {
+	if err := checkZReading(options.ZReading); err != nil {
+		return DateTimeParser{}, err
+	}
 	digits, err := digitsOf(options.FractionDigits)
 	if err != nil {
 		return DateTimeParser{}, err
@@ -388,7 +402,7 @@ func NewDateTimeParser(options DateTimeOptions) (DateTimeParser, error) {
 	if err != nil {
 		return DateTimeParser{}, err
 	}
-	return DateTimeParser{b: b, digits: digits}, nil
+	return DateTimeParser{b: b, digits: digits, z: options.ZReading}, nil
 }
 
 // Parse reads text as [ParseDateTime] does, under the options. A text that is no date-time is
@@ -403,7 +417,7 @@ func (p DateTimeParser) Parse(text string) (time.Time, error) {
 	if c, bad := p.violation(f); bad {
 		return time.Time{}, &ConstraintError{Constraint: c, Bound: -1}
 	}
-	return dateTimeOf(f), nil
+	return dateTimeOf(f, p.z), nil
 }
 
 // Valid reports whether [DateTimeParser.Parse] reads text. It allocates nothing, for a text that

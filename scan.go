@@ -15,8 +15,13 @@ type fields struct {
 	second     int
 	nanosecond int
 	offset     int  // minutes, east positive
-	unknown    bool // The offset was -00:00.
+	unknown    bool // The offset was -00:00, which is the unknown offset under both readings of Z.
+	zulu       bool // The offset was Z or z, which is the unknown offset under rfc9557 alone.
 }
+
+// unknownUnder resolves the offset of a scan under a reading of Z: -00:00 is the unknown offset
+// under both, Z and z under rfc9557 alone, and +00:00 under neither.
+func (f fields) unknownUnder(z ZReading) bool { return f.unknown || f.zulu && z == ZReadingRFC9557 }
 
 type kind uint8
 
@@ -147,6 +152,7 @@ func scanFields[T text](s T, k kind) (f fields, reason Reason, index int) {
 		}
 		switch c := s[i]; c {
 		case 'Z', 'z':
+			f.zulu = true
 			i++
 		case '+', '-':
 			i++

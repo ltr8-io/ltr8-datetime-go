@@ -30,10 +30,10 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 	if _, offset := got.Zone(); offset != 0 {
 		t.Errorf("the offset is %d", offset)
 	}
-	known, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25Z")
-	plus, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25+00:00")
-	if known.Location() != time.UTC || plus.Location() != time.UTC {
-		t.Error("Z and +00:00 are not time.UTC")
+	zulu, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25Z")
+	known, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25+00:00")
+	if zulu.Location() != u || known.Location() != time.UTC {
+		t.Error("under the default, Z is not the unknown offset or +00:00 is not time.UTC")
 	}
 	// What is kept and what is lost, by the host's methods, each by its pointer.
 	keeps := map[string]time.Time{
@@ -99,27 +99,36 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 		t.Error("the instants differ")
 	}
 	if got == known || !got.Equal(known) {
-		t.Error("== of -00:00 and Z, or Equal of them")
+		t.Error("== of -00:00 and +00:00, or Equal of them")
+	}
+	if got != zulu {
+		t.Error("-00:00 and Z are two values under the default")
 	}
 	if s := got.Format(time.RFC3339Nano); s != "2026-05-17T10:30:15.25Z" {
 		t.Errorf("Format writes %s, which the README says loses the mark", s)
 	}
-	// The text of the library writes it.
+	// The text of the library writes it: Z under the default, and -00:00 under rfc3339.
 	for name, v := range keeps {
 		text, err := datetime.DateTimeText(v)
-		if err != nil || !strings.HasSuffix(text, "-00:00") {
-			t.Errorf("%s: %q, %v", name, text, err)
+		as3339, err3339 := datetime.DateTimeTextAs(v, datetime.ZReadingRFC3339)
+		if err != nil || err3339 != nil || !strings.HasSuffix(text, "Z") || !strings.HasSuffix(as3339, "-00:00") {
+			t.Errorf("%s: %q, %q, %v, %v", name, text, as3339, err, err3339)
 		}
 	}
+	// What is lost is a known 0: +00:00 under the default, and Z under rfc3339.
 	for name, v := range loses {
+		if _, offset := v.Zone(); offset != 0 {
+			continue // The machine's own zone is not a zero offset.
+		}
 		text, err := datetime.DateTimeText(v)
-		if err != nil || strings.HasSuffix(text, "-00:00") {
-			t.Errorf("%s: %q, %v", name, text, err)
+		as3339, err3339 := datetime.DateTimeTextAs(v, datetime.ZReadingRFC3339)
+		if err != nil || err3339 != nil || !strings.HasSuffix(text, "+00:00") || !strings.HasSuffix(as3339, "Z") {
+			t.Errorf("%s: %q, %q, %v, %v", name, text, as3339, err, err3339)
 		}
 	}
 	// A location of the same name and offset that this package did not give is no such location.
 	other := time.Date(2026, 5, 17, 10, 30, 15, 250_000_000, time.FixedZone("-00:00", 0))
-	if text, _ := datetime.DateTimeText(other); text != "2026-05-17T10:30:15.25Z" {
+	if text, _ := datetime.DateTimeText(other); text != "2026-05-17T10:30:15.25+00:00" {
 		t.Errorf("a location of the name -00:00 is %q", text)
 	}
 }
@@ -143,11 +152,14 @@ func TestTheLocationOfEachRead(t *testing.T) {
 	if e == f {
 		t.Error("== of +15:00 read twice is true, which is past the hours that FixedZone shares")
 	}
-	for _, text := range []string{"2026-05-17T10:30:15Z", "2026-05-17T10:30:15z", "2026-05-17T10:30:15+00:00"} {
+	for _, text := range []string{"2026-05-17T10:30:15Z", "2026-05-17T10:30:15z", "2026-05-17T10:30:15-00:00"} {
 		v, _ := datetime.ParseDateTime(text)
-		if v.Location() != time.UTC {
+		if v.Location() != datetime.UnknownOffset() {
 			t.Errorf("%s is at %v", text, v.Location())
 		}
+	}
+	if v, _ := datetime.ParseDateTime("2026-05-17T10:30:15+00:00"); v.Location() != time.UTC {
+		t.Errorf("+00:00 is at %v", v.Location())
 	}
 	// No read gives time.Local, though the machine's own offset is the one that time.Parse would
 	// take it for.
@@ -176,13 +188,13 @@ func TestDateTimeText(t *testing.T) {
 		want   string
 		reason datetime.TextReason
 	}{
-		{"an ordinary one", time.Date(1985, 4, 12, 23, 20, 50, 520_000_000, time.UTC), "1985-04-12T23:20:50.52Z", ""},
+		{"an ordinary one", time.Date(1985, 4, 12, 23, 20, 50, 520_000_000, time.UTC), "1985-04-12T23:20:50.52+00:00", ""},
 		{"an offset", time.Date(1996, 12, 19, 16, 39, 57, 0, time.FixedZone("", -8*3600)), "1996-12-19T16:39:57-08:00", ""},
 		{"an offset of the half hour", time.Date(2026, 1, 1, 0, 0, 0, 1, time.FixedZone("", 5*3600+1800)), "2026-01-01T00:00:00.000000001+05:30", ""},
 		{"+23:59", time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("", 23*3600+59*60)), "2026-01-01T00:00:00+23:59", ""},
 		{"-23:59", time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("", -(23*3600+59*60))), "2026-01-01T00:00:00-23:59", ""},
-		{"year 0000", time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC), "0000-01-01T00:00:00Z", ""},
-		{"year 9999", time.Date(9999, 12, 31, 23, 59, 59, 999_999_999, time.UTC), "9999-12-31T23:59:59.999999999Z", ""},
+		{"year 0000", time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC), "0000-01-01T00:00:00+00:00", ""},
+		{"year 9999", time.Date(9999, 12, 31, 23, 59, 59, 999_999_999, time.UTC), "9999-12-31T23:59:59.999999999+00:00", ""},
 		{"year -1", time.Date(-1, 12, 31, 23, 59, 59, 0, time.UTC), "", datetime.TextReasonYear},
 		{"year 10000", time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), "", datetime.TextReasonYear},
 		// The year is that of the value in its own offset, and not at UTC.
@@ -196,8 +208,8 @@ func TestDateTimeText(t *testing.T) {
 		{"an offset past 24 hours with seconds", time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("", 86401)), "", datetime.TextReasonOffsetRange},
 		{"an offset of 23:59:59", time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("", 86399)), "", datetime.TextReasonOffsetSeconds},
 		{"year and offset", time.Date(10000, 1, 1, 0, 0, 0, 0, time.FixedZone("", 86400)), "", datetime.TextReasonYear},
-		{"the zero time.Time", time.Time{}, "0001-01-01T00:00:00Z", ""},
-		{"the Unix epoch", time.Unix(0, 0).UTC(), "1970-01-01T00:00:00Z", ""},
+		{"the zero time.Time", time.Time{}, "0001-01-01T00:00:00+00:00", ""},
+		{"the Unix epoch", time.Unix(0, 0).UTC(), "1970-01-01T00:00:00+00:00", ""},
 		{"the last instant", time.Unix(math.MaxInt64, 999_999_999).UTC(), "", datetime.TextReasonYear},
 		{"the first instant", time.Unix(math.MinInt64, 0).UTC(), "", datetime.TextReasonYear},
 		{"the last instant in +14:00", time.Unix(math.MaxInt64, 0).In(time.FixedZone("", 14*3600)), "", datetime.TextReasonYear},

@@ -5,6 +5,26 @@ every port; its patch is this port's own.
 
 ## Unreleased
 
+- Changed: **a `Z` is now read as the unknown offset, and `Z` and `+00:00` are two values.** RFC
+  9557 section 2.2 revises RFC 3339 section 4.3, and the library follows it by default. `Z`, `z` and
+  `-00:00` are the unknown offset, which a `time.Time` holds as the location `UnknownOffset()`, and
+  `+00:00` is a known 0, which is `time.UTC`. A caller who tests `t.Location() == time.UTC` after a
+  read of `Z` now finds it false, and `OffsetTime.UnknownOffset()` is true for a `Z`. Almost every
+  date-time in use ends in `Z`, so almost every value read now holds the unknown offset. The
+  instant, every order and every bound are unchanged. The text written changes with it: the
+  unknown offset is written `Z` and a known 0 `+00:00`, so a caller's `time.Now().UTC()` is written
+  `+00:00` by default, where it was `Z`, and the zero `OffsetTime` is written `00:00:00+00:00`. A
+  `time.Time` is read by its location: `UnknownOffset()` is the unknown offset, `time.UTC` and any
+  other location of offset 0 are a known 0, and a bare instant is made the unknown offset by
+  `t.In(UnknownOffset())`. (`Refs ltr8-io/ltr8-datetime#24`)
+- Added: `ZReading`, with `ZReadingRFC9557` (the zero value, the default) and `ZReadingRFC3339`,
+  an option of `OffsetTimeOptions` and `DateTimeOptions`. Under `ZReadingRFC3339`, `Z`, `z` and
+  `+00:00` are a known 0 and `-00:00` is the unknown offset, as RFC 3339 first published has it.
+  The option refuses no text and moves no bound. `OffsetTime.TextAs` and `DateTimeTextAs` write
+  under a `ZReading`: under `ZReadingRFC3339` a known 0 is written `Z` and the unknown offset
+  `-00:00`. `OffsetTime.String`, `OffsetTime.MarshalText` and `DateTimeText` write under the
+  default. The conformance suite is pinned to the hub's commit fdc663a, of 5,364 cases.
+  (`Refs ltr8-io/ltr8-datetime#24`)
 - Changed: a text past a limit is refused as a `*LimitError`, which holds the `Limit`, its `Bound`
   as an `int64` and its `Index`. `FRACTION_LENGTH`, `MAGNITUDE` and `MONTHS_RANGE` are the `Limit`s
   `LimitFractionLength`, `LimitMagnitude` and `LimitMonthsRange`, and no longer a `Reason`:

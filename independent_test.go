@@ -70,7 +70,9 @@ func readTime(s string) (string, bool) {
 		nanos = atoi((m[4] + "000000000")[:9])
 	}
 	offset, unknown := 0, false
-	if m[5] == "" {
+	if m[5] != "" {
+		unknown = true // Z and z are the unknown offset under the default reading of Z.
+	} else {
 		oh, om := atoi(m[7]), atoi(m[8])
 		if oh > 23 || om > 59 {
 			return "", false

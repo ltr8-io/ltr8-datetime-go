@@ -50,7 +50,7 @@ func TestTheZeroValues(t *testing.T) {
 		t.Errorf("the zero Date is %v", d)
 	}
 	var o datetime.OffsetTime
-	if o.String() != "00:00:00Z" || o.UnknownOffset() || o.OffsetMinutes() != 0 {
+	if o.String() != "00:00:00+00:00" || o.UnknownOffset() || o.OffsetMinutes() != 0 {
 		t.Errorf("the zero OffsetTime is %v", o)
 	}
 	var p datetime.Period
@@ -177,8 +177,11 @@ func TestOrder(t *testing.T) {
 	if a, b := clock("10:00:00Z"), clock("11:00:00+01:00"); a == b || a.Compare(b) != 0 {
 		t.Error("10:00:00Z and 11:00:00+01:00 are level and two values")
 	}
-	if a, b := clock("10:00:00Z"), clock("10:00:00-00:00"); a == b || a.Compare(b) != 0 {
-		t.Error("Z and -00:00 are level and two values")
+	if a, b := clock("10:00:00Z"), clock("10:00:00+00:00"); a == b || a.Compare(b) != 0 {
+		t.Error("Z and +00:00 are level and two values under the default")
+	}
+	if a, b := clock("10:00:00Z"), clock("10:00:00-00:00"); a != b {
+		t.Error("Z and -00:00 are one value under the default")
 	}
 	for _, tc := range []struct {
 		a, b datetime.Period

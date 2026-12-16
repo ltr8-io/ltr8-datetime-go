@@ -74,10 +74,10 @@ func TestJSONOfAMapValue(t *testing.T) {
 	}
 }
 
-// The zero values are values: 0000-01-01, 00:00:00Z and P0M, and each is written and read again.
+// The zero values are values: 0000-01-01, 00:00:00+00:00 and P0M, each written and read again.
 func TestJSONOfTheZeroValue(t *testing.T) {
 	out, err := json.Marshal(document{})
-	if err != nil || string(out) != `{"date":"0000-01-01","time":"00:00:00Z","period":"P0M","Named":null}` {
+	if err != nil || string(out) != `{"date":"0000-01-01","time":"00:00:00+00:00","period":"P0M","Named":null}` {
 		t.Errorf("%s, %v", out, err)
 	}
 	var back document

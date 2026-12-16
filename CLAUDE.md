@@ -179,6 +179,19 @@ Each is easy to break silently; the test that holds it is named.
   caller assigns to it. Each `time.Time` method that keeps it or loses it is run
   (`TestTheUnknownOffsetAndWhatTheHostDoesWithIt`, `TestTheKindOfEachName`). Each read gives the
   location its offset makes (`TestTheLocationOfEachRead`).
+- **A `Z` is the unknown offset by default, and the reading is an option** (`ZReading`, of the
+  parsers of a time and a date-time, and the argument of `OffsetTime.TextAs` and
+  `DateTimeTextAs`), as the hub's contract has it (ltr8-io/ltr8-datetime#24). `Z`, `z` and `-00:00`
+  are the unknown offset and `+00:00` a known 0 under `ZReadingRFC9557`, the zero value; under
+  `ZReadingRFC3339` `Z` is a known 0. A zero that is neither is refused by the constructor of the
+  parser (`TestAZReadingThatIsNeitherIsRefused`, `TestZReadingNames`). Each spelling is read under
+  each reading and the plain functions read the default (`TestEachReadingOfEachSpelling`); the
+  reading moves no bound and no refusal (`TestTheReadingMovesNoBoundAndNoRefusal`). The plain
+  writers write under the default, and a writer that takes the reading writes under either
+  (`TestThePlainWritersWriteUnderRFC9557`), and a text read and written under one reading gives back
+  its meaning (`TestARoundTripUnderEachReading`). A `time.Time` is the unknown offset by its
+  location alone, so no writer asks the caller what a zero offset is
+  (`TestTheConstructionRuleOfAHostValue`, `TestNewOffsetTimeTakesTheMark`).
 - **A value is immutable and holds none of the text it was read from**, the zero value is a value,
   and `==` compares what was written (`TestValuesAreImmutableAndHashAlike`, `TestTheZeroValues`,
   `TestTheTypesHaveNoExportedField`, `TestTheSizeOfAValue`). The order is `Compare`
