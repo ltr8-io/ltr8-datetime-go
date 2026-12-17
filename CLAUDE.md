@@ -39,7 +39,8 @@ Five rules are the project's:
   when its fix is released in every port it names. No issue is opened here, and no pull request is
   taken from outside the project (`CONTRIBUTING.md`): a change is made in every port at once.
 - **The `MAJOR.MINOR` is the project's**, the same in every port, and the patch is this port's own.
-  No file here holds a version: a Go module's version is its tag, and the owner agrees one first.
+  No file of the build holds this module's version: a Go module's version is its tag, and the
+  owner agrees one first.
 
 ## Build
 
@@ -98,8 +99,8 @@ hold it for a review, and Go's module proxy keeps for good the first copy it is 
 is made here before that word, and **nothing asks the proxy or pkg.go.dev for this module**: no
 `go get`, `go install`, `go list -m` or `go mod download` of its path, and
 `GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*` and `GOPROXY=off` are set in every command, and GOPRIVATE
-stays until the first release. A Go port is tagged with a minor or major version only when every
-port of the project is ready, and with a patch when it is ready itself.
+stays until the standards' setup notes take it out. A Go port is tagged with a minor or major
+version only when every port of the project is ready, and with a patch when it is ready itself.
 
 1. A pull request gives `CHANGELOG.md`'s `## Unreleased` section its version and day, and takes from
    the README that nothing is released, with the `go get ltr8.io/datetime@v<version>` line in its
