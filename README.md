@@ -26,7 +26,9 @@ It is the Go port of the ltr8-datetime project, one library in several languages
 https://ltr8.io/datetime/go/, and the documentation of the ltr8 libraries is published at
 https://ltr8.io.
 
-Nothing is released yet.
+```
+go get ltr8.io/datetime@v1.0.0
+```
 
 ## What the library refuses that the standard admits
 
