@@ -23,7 +23,7 @@ is RFC 3339's, and XML Schema has none. What a trailing `Z` means is the reading
 
 It is the Go port of the ltr8-datetime project, one library in several languages, whose hub is
 [ltr8-io/ltr8-datetime](https://github.com/ltr8-io/ltr8-datetime). This port's page is
-https://ltr8.io/datetime/go/, and the documentation of the ltr8 libraries is published at
+https://ltr8.io/datetime/go, and the documentation of the ltr8 libraries is published at
 https://ltr8.io.
 
 ```
