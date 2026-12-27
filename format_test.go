@@ -15,17 +15,19 @@ import (
 
 // What the signatures are, which compile or do not.
 var (
-	_ func(datetime.DateOptions) (*datetime.DateFormat, error)         = datetime.NewDateFormat
-	_ func(datetime.OffsetTimeOptions) (*datetime.TimeFormat, error)   = datetime.NewTimeFormat
-	_ func(datetime.DateTimeOptions) (*datetime.DateTimeFormat, error) = datetime.NewDateTimeFormat
-	_ func(datetime.DurationOptions) (*datetime.DurationFormat, error) = datetime.NewDurationFormat
-	_ func(datetime.PeriodOptions) (*datetime.PeriodFormat, error)     = datetime.NewPeriodFormat
+	_ func(datetime.DateOptions) (*datetime.DateFormat, error)                 = datetime.NewDateFormat
+	_ func(datetime.OffsetTimeOptions) (*datetime.TimeFormat, error)           = datetime.NewTimeFormat
+	_ func(datetime.DateTimeOptions) (*datetime.DateTimeFormat, error)         = datetime.NewDateTimeFormat
+	_ func(datetime.DurationOptions) (*datetime.DurationFormat, error)         = datetime.NewDurationFormat
+	_ func(datetime.PeriodOptions) (*datetime.PeriodFormat, error)             = datetime.NewPeriodFormat
+	_ func(datetime.EpochSecondsOptions) (*datetime.EpochSecondsFormat, error) = datetime.NewEpochSecondsFormat
 
-	_ *datetime.DateFormat     = datetime.StandardDate
-	_ *datetime.TimeFormat     = datetime.StandardTime
-	_ *datetime.DateTimeFormat = datetime.StandardDateTime
-	_ *datetime.DurationFormat = datetime.StandardDuration
-	_ *datetime.PeriodFormat   = datetime.StandardPeriod
+	_ *datetime.DateFormat         = datetime.StandardDate
+	_ *datetime.TimeFormat         = datetime.StandardTime
+	_ *datetime.DateTimeFormat     = datetime.StandardDateTime
+	_ *datetime.DurationFormat     = datetime.StandardDuration
+	_ *datetime.PeriodFormat       = datetime.StandardPeriod
+	_ *datetime.EpochSecondsFormat = datetime.StandardEpochSeconds
 
 	_ func(*datetime.DateFormat, string) (datetime.Date, error)                         = (*datetime.DateFormat).Parse
 	_ func(*datetime.DateFormat, string, int, int) (datetime.Date, error)               = (*datetime.DateFormat).ParseRange
@@ -46,6 +48,13 @@ var (
 	_ func(*datetime.DurationFormat) (time.Duration, bool)                              = (*datetime.DurationFormat).MultipleOf
 	_ func(*datetime.PeriodFormat, []byte, int32) ([]byte, error)                       = (*datetime.PeriodFormat).AppendMonths
 	_ func(*datetime.PeriodFormat, string) (int32, error)                               = (*datetime.PeriodFormat).ParseMonths
+	_ func(*datetime.EpochSecondsFormat, string) (time.Time, error)                     = (*datetime.EpochSecondsFormat).Parse
+	_ func(*datetime.EpochSecondsFormat, string) (int64, error)                         = (*datetime.EpochSecondsFormat).ParseSeconds
+	_ func(*datetime.EpochSecondsFormat, []byte, time.Time) ([]byte, error)             = (*datetime.EpochSecondsFormat).Append
+	_ func(*datetime.EpochSecondsFormat, []byte, int64) ([]byte, error)                 = (*datetime.EpochSecondsFormat).AppendSeconds
+	_ func(*datetime.EpochSecondsFormat) (int64, bool)                                  = (*datetime.EpochSecondsFormat).MaxDigits
+	_ func(*datetime.EpochSecondsFormat) bool                                           = (*datetime.EpochSecondsFormat).AllowLeadingZeros
+	_ func(*datetime.EpochSecondsFormat, string, func(int64) string) (string, error)    = datetime.ParseEpochSecondsValue[string]
 	_ func(*datetime.DateFormat, string, func(int64, int, int) string) (string, error)  = datetime.ParseDateValue[string]
 	_ func(*datetime.DurationFormat, []byte, int, int, func(int64) int64) (int64, bool) = datetime.TryParseDurationValueBytes[int64]
 
@@ -62,16 +71,18 @@ var (
 	_ encoding.TextUnmarshaler = (*datetime.OffsetTime)(nil)
 	_ encoding.TextUnmarshaler = (*datetime.Period)(nil)
 
-	_ datetime.DateReadRefusal      = dateRecorder{}
-	_ datetime.DateWriteRefusal     = dateWriter{}
-	_ datetime.DurationReadRefusal  = durationRecorder{}
-	_ datetime.DurationWriteRefusal = durationWriter{}
-	_ datetime.TimeReadRefusal      = timeRecorder{}
-	_ datetime.TimeWriteRefusal     = timeWriter{}
-	_ datetime.DateTimeReadRefusal  = dateTimeRecorder{}
-	_ datetime.DateTimeWriteRefusal = dateTimeWriter{}
-	_ datetime.PeriodReadRefusal    = periodRecorder{}
-	_ datetime.PeriodWriteRefusal   = periodWriter{}
+	_ datetime.DateReadRefusal          = dateRecorder{}
+	_ datetime.DateWriteRefusal         = dateWriter{}
+	_ datetime.DurationReadRefusal      = durationRecorder{}
+	_ datetime.DurationWriteRefusal     = durationWriter{}
+	_ datetime.TimeReadRefusal          = timeRecorder{}
+	_ datetime.TimeWriteRefusal         = timeWriter{}
+	_ datetime.DateTimeReadRefusal      = dateTimeRecorder{}
+	_ datetime.DateTimeWriteRefusal     = dateTimeWriter{}
+	_ datetime.PeriodReadRefusal        = periodRecorder{}
+	_ datetime.PeriodWriteRefusal       = periodWriter{}
+	_ datetime.EpochSecondsReadRefusal  = epochRecorder{}
+	_ datetime.EpochSecondsWriteRefusal = epochWriter{}
 )
 
 // A call is what a caller's refusal was handed, in the order of its arguments.
@@ -298,6 +309,51 @@ func (periodWriter) Bound(text string, f *datetime.PeriodFormat, c datetime.Cons
 	return refusedWith(call{method: "Bound", text: text, constraint: c, bound: bound, format: f})
 }
 
+type epochRecorder struct{}
+
+func (epochRecorder) Syntax(text string, from, to int, f *datetime.EpochSecondsFormat, reason datetime.Reason,
+	index int) error {
+	return refusedWith(call{method: "Syntax", text: text, from: from, to: to, reason: string(reason), index: index, format: f})
+}
+
+func (epochRecorder) MaxDigits(text string, from, to int, f *datetime.EpochSecondsFormat, bound int64, index int) error {
+	return refusedWith(call{method: "MaxDigits", text: text, from: from, to: to, figures: []int64{bound}, index: index,
+		format: f})
+}
+
+func (epochRecorder) Length(text string, from, to int, f *datetime.EpochSecondsFormat, c datetime.Constraint, count,
+	bound int64) error {
+	return refusedWith(call{method: "Length", text: text, from: from, to: to, constraint: c, figures: []int64{count, bound},
+		format: f})
+}
+
+func (epochRecorder) Bound(text string, from, to int, f *datetime.EpochSecondsFormat, c datetime.Constraint,
+	bound int64) error {
+	return refusedWith(call{method: "Bound", text: text, from: from, to: to, constraint: c, bound: bound, format: f})
+}
+
+type epochWriter struct{}
+
+func (epochWriter) Syntax(text string, f *datetime.EpochSecondsFormat, reason datetime.Reason, index int) error {
+	return refusedWith(call{method: "Syntax", text: text, reason: string(reason), index: index, format: f})
+}
+
+func (epochWriter) MaxDigits(text string, f *datetime.EpochSecondsFormat, bound int64, index int) error {
+	return refusedWith(call{method: "MaxDigits", text: text, figures: []int64{bound}, index: index, format: f})
+}
+
+func (epochWriter) Length(f *datetime.EpochSecondsFormat, c datetime.Constraint, count, bound int64) error {
+	return refusedWith(call{method: "Length", constraint: c, figures: []int64{count, bound}, format: f})
+}
+
+func (epochWriter) Bound(text string, f *datetime.EpochSecondsFormat, c datetime.Constraint, bound int64) error {
+	return refusedWith(call{method: "Bound", text: text, constraint: c, bound: bound, format: f})
+}
+
+func (epochWriter) Unwritable(f *datetime.EpochSecondsFormat, reason datetime.TextReason) error {
+	return refusedWith(call{method: "Unwritable", reason: string(reason), format: f})
+}
+
 // handed is the call that a refusal was handed, from the error a read or a write returned.
 func handed(t *testing.T, err error) call {
 	t.Helper()
@@ -382,6 +438,30 @@ func TestAReadRefusalIsHandedTheTextAndTheFormat(t *testing.T) {
 	_, err = pe.Parse("P1D")
 	check("a period's syntax", handed(t, err), call{method: "Syntax", text: "P1D", to: 3, reason: "COMPONENT",
 		index: 2, format: pe})
+
+	ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MaxDigits: new(int64(3)),
+		MaxLength: new(int64(5)), ReadRefusal: epochRecorder{}})
+	must(t, err)
+	whole, from, to = padded("-1234")
+	_, err = ep.ParseBytes([]byte(whole), from, to)
+	check("a count's digits, of octets", handed(t, err), call{method: "MaxDigits", text: whole, from: from, to: to,
+		figures: []int64{3}, index: from + 4, format: ep})
+	whole, from, to = padded("12é456")
+	_, err = ep.ParseRange(whole, from, to)
+	check("a count's length", handed(t, err), call{method: "Length", text: whole, from: from, to: to,
+		constraint: datetime.ConstraintMaxLength, figures: []int64{6, 5}, format: ep})
+	_, err = ep.ParseSeconds("007")
+	check("a count's leading zero", handed(t, err), call{method: "Syntax", text: "007", to: 3, reason: "DIGIT",
+		index: 1, format: ep})
+	bounded, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{ExclusiveMin: new(int64(0)),
+		ReadRefusal: epochRecorder{}})
+	must(t, err)
+	_, err = bounded.Parse("-0")
+	check("a count's bound", handed(t, err), call{method: "Bound", text: "-0", to: 2,
+		constraint: datetime.ConstraintExclusiveMin, bound: int64(0), format: bounded})
+	_, err = bounded.Parse("253402300800")
+	check("a count's default bound", handed(t, err), call{method: "Bound", text: "253402300800", to: 12,
+		constraint: datetime.ConstraintMax, bound: int64(253402300799), format: bounded})
 }
 
 func equalAny(a, b any) bool {
@@ -456,6 +536,26 @@ func TestAWriteRefusalIsHandedTextAndNotTheValue(t *testing.T) {
 	_, err = short.Append(nil, datetime.NewPeriod(12))
 	check("a period's length", handed(t, err), call{method: "Length", constraint: datetime.ConstraintMinLength,
 		figures: []int64{3, 5}, format: short})
+
+	ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MaxDigits: new(int64(2)), MinLength: new(int64(2)),
+		Max: new(int64(50)), WriteRefusal: epochWriter{}})
+	must(t, err)
+	out, err = ep.Append(dst, time.Unix(1, 500))
+	check("a count of a fraction", handed(t, err), call{method: "Unwritable", reason: "FRACTION", format: ep})
+	if string(out) != "x" {
+		t.Errorf("a refused write answers %q", out)
+	}
+	_, err = ep.AppendSeconds(nil, -123)
+	check("a count's digits", handed(t, err), call{method: "MaxDigits", text: "-123", figures: []int64{2}, index: 3,
+		format: ep})
+	_, err = ep.AppendSeconds(nil, 7)
+	check("a count's length", handed(t, err), call{method: "Length", constraint: datetime.ConstraintMinLength,
+		figures: []int64{1, 2}, format: ep})
+	_, err = ep.Append(nil, time.Unix(51, 0))
+	check("a count's bound", handed(t, err), call{method: "Bound", text: "51", constraint: datetime.ConstraintMax,
+		bound: int64(50), format: ep})
+	_, err = ep.AppendString(nil, "+1")
+	check("a count's text", handed(t, err), call{method: "Syntax", text: "+1", reason: "DIGIT", index: 0, format: ep})
 }
 
 // A refusal of the caller's that answers nil is a fault of the caller's, and panics, naming the
@@ -482,11 +582,12 @@ func TestARefusalThatAnswersNilPanics(t *testing.T) {
 // beside an error is nil. Two formats are never compared by ==, which does not compile.
 func TestTheZeroFormatPanics(t *testing.T) {
 	for name, use := range map[string]func(){
-		"NewDateFormat":     func() { var f datetime.DateFormat; f.Valid("2026-01-01") },
-		"NewTimeFormat":     func() { var f datetime.TimeFormat; _, _ = f.Append(nil, datetime.OffsetTime{}) },
-		"NewDateTimeFormat": func() { var f datetime.DateTimeFormat; f.ZReading() },
-		"NewDurationFormat": func() { var f datetime.DurationFormat; _, _ = f.ParseNanoseconds("PT1S") },
-		"NewPeriodFormat":   func() { var f datetime.PeriodFormat; f.MaxLength() },
+		"NewDateFormat":         func() { var f datetime.DateFormat; f.Valid("2026-01-01") },
+		"NewTimeFormat":         func() { var f datetime.TimeFormat; _, _ = f.Append(nil, datetime.OffsetTime{}) },
+		"NewDateTimeFormat":     func() { var f datetime.DateTimeFormat; f.ZReading() },
+		"NewDurationFormat":     func() { var f datetime.DurationFormat; _, _ = f.ParseNanoseconds("PT1S") },
+		"NewPeriodFormat":       func() { var f datetime.PeriodFormat; f.MaxLength() },
+		"NewEpochSecondsFormat": func() { var f datetime.EpochSecondsFormat; _, _ = f.AppendSeconds(nil, 0) },
 	} {
 		func() {
 			defer func() {
@@ -500,7 +601,7 @@ func TestTheZeroFormatPanics(t *testing.T) {
 	}
 	for _, typ := range []reflect.Type{reflect.TypeFor[datetime.DateFormat](), reflect.TypeFor[datetime.TimeFormat](),
 		reflect.TypeFor[datetime.DateTimeFormat](), reflect.TypeFor[datetime.DurationFormat](),
-		reflect.TypeFor[datetime.PeriodFormat]()} {
+		reflect.TypeFor[datetime.PeriodFormat](), reflect.TypeFor[datetime.EpochSecondsFormat]()} {
 		if typ.Comparable() {
 			t.Errorf("%v is comparable", typ)
 		}
@@ -581,6 +682,36 @@ func TestTheAccessorsAnswerTheOptions(t *testing.T) {
 			t.Errorf("%q: a format made of the accessors reads otherwise", text)
 		}
 	}
+	// A count's bounds in force are the years 0000 to 9999 where none of a side is set, and Min and
+	// Max answer them; a side with an exclusive bound answers that one.
+	if v, ok := datetime.StandardEpochSeconds.Min(); v != -62167219200 || !ok {
+		t.Errorf("the default Min %d, %v", v, ok)
+	}
+	if v, ok := datetime.StandardEpochSeconds.Max(); v != 253402300799 || !ok {
+		t.Errorf("the default Max %d, %v", v, ok)
+	}
+	ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{ExclusiveMax: new(int64(10)),
+		AllowLeadingZeros: true, MaxDigits: new(int64(15))})
+	must(t, err)
+	if _, ok := ep.Max(); ok {
+		t.Error("Max is answered beside ExclusiveMax")
+	}
+	if v, ok := ep.ExclusiveMax(); v != 10 || !ok || !ep.AllowLeadingZeros() {
+		t.Errorf("ExclusiveMax %d, %v", v, ok)
+	}
+	if n, ok := ep.MaxDigits(); n != 15 || !ok {
+		t.Errorf("MaxDigits %d, %v", n, ok)
+	}
+	if _, ok := datetime.StandardEpochSeconds.MaxDigits(); ok || datetime.StandardEpochSeconds.AllowLeadingZeros() {
+		t.Error("the standard count has an option")
+	}
+	for _, o := range []datetime.EpochSecondsOptions{{Min: new(int64(-1_000_000_000_000_000))},
+		{ExclusiveMax: new(int64(1_000_000_000_000_000))}, {MaxDigits: new(int64(0))}, {MaxDigits: new(int64(513))},
+		{Min: new(int64(253402300800))}, {ExclusiveMax: new(int64(-62167219200))}} {
+		if f, err := datetime.NewEpochSecondsFormat(o); f != nil || err == nil {
+			t.Errorf("%+v: %v, %v", o, f, err)
+		}
+	}
 }
 
 // What a format reads by ParseString it writes by AppendString as it is, under every option, and
@@ -627,6 +758,9 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[datetime.DateTimeFormat](), reflect.Struct, "DateTimeFormat"},
 		{reflect.TypeFor[datetime.DurationFormat](), reflect.Struct, "DurationFormat"},
 		{reflect.TypeFor[datetime.PeriodFormat](), reflect.Struct, "PeriodFormat"},
+		{reflect.TypeFor[datetime.EpochSecondsFormat](), reflect.Struct, "EpochSecondsFormat"},
+		{reflect.TypeFor[datetime.EpochSecondsReadRefusal](), reflect.Interface, "EpochSecondsReadRefusal"},
+		{reflect.TypeFor[datetime.EpochSecondsWriteRefusal](), reflect.Interface, "EpochSecondsWriteRefusal"},
 		{reflect.TypeFor[datetime.DateReadRefusal](), reflect.Interface, "DateReadRefusal"},
 		{reflect.TypeFor[datetime.DateWriteRefusal](), reflect.Interface, "DateWriteRefusal"},
 		{reflect.TypeFor[datetime.TimeReadRefusal](), reflect.Interface, "TimeReadRefusal"},
@@ -664,7 +798,7 @@ func TestTheKindOfEachName(t *testing.T) {
 		}
 	}
 	for _, c := range []any{datetime.TextReasonYear, datetime.TextReasonOffsetSeconds, datetime.TextReasonOffsetRange,
-		datetime.TextReasonMagnitude} {
+		datetime.TextReasonMagnitude, datetime.TextReasonFraction} {
 		if reflect.TypeOf(c) != reflect.TypeFor[datetime.TextReason]() {
 			t.Errorf("%v is a %T", c, c)
 		}

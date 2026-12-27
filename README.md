@@ -2,9 +2,10 @@
 
 `datetime` is a Go package that reads and writes a date, a time with its offset, a date-time, a
 duration and a period, strictly, as [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) and
-[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) have them. Each form has a format,
-which reads a text to a value and writes a value as its one text, under options that hold a read of
-a duration or a period to a length and a value to bounds. It tells a caller why and where a text is
+[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) have them, and a count of seconds from
+the epoch. Each form has a format, which reads a text to a value and writes a value as its one
+text, under options that hold a read of a duration, a period or a count to a length and a value to
+bounds. It tells a caller why and where a text is
 refused.
 
 Each form is credited to the standard that has it:
@@ -16,6 +17,7 @@ Each form is credited to the standard that has it:
 | date-time | RFC 3339 section 5.6, `date-time` | a `time.Time` |
 | duration | XML Schema 1.1 Part 2 section 3.4.27, `dayTimeDuration`, and the week of RFC 3339 Appendix A | a `time.Duration` |
 | period | XML Schema 1.1 Part 2 section 3.4.26, `yearMonthDuration` | a `Period` of this package |
+| count of seconds | POSIX.1-2024 XBD section 4.19, Seconds Since the Epoch, negative as RFC 9651 section 3.3.7 reads it | a `time.Time` in `UnknownOffset()`, and an `int64` |
 
 The sign of a duration, its fraction and a component left out between two others (`PT1H1S`) are
 XML Schema's, and RFC 3339 Appendix A has none of the three. The week, which stands alone (`P2W`),
@@ -372,6 +374,80 @@ fmt.Println(p.Months(), p, err)
 // 18 P1Y6M <nil>
 ```
 
+### A count of seconds
+
+`EpochSecondsFormat` reads a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted,
+as POSIX counts them: "each and every day shall be accounted for by exactly 86400 seconds". POSIX
+leaves a negative count undefined, and the format reads one as RFC 9651 section 3.3.7 does, a
+delta before the epoch. Its text is an optional `-` and ASCII digits, `["-"] 1*DIGIT`, with no `+`,
+no fraction, no exponent and no leading zero unless `AllowLeadingZeros` is set; `-0` is 0. It is
+ltr8-io/ltr8-datetime#58's, for RFC 9651's Date, whose library is to read it through this one.
+
+A read answers the instant, a `time.Time` in `UnknownOffset()`, since a count names no offset;
+`ParseSeconds` and its forms answer the count, an `int64`; and `ParseString` the text as it was
+given. `Append` writes a `time.Time`'s count whatever its location, and `AppendSeconds` a count:
+`-` and the digits with no leading zero, as `strconv.FormatInt` writes them. A `time.Time` with a
+fraction of a second is refused, not cut, with a `*TextError` of `TextReasonFraction`.
+
+The count is held to the years 0000 to 9999 of the other formats, -62167219200 to 253402300799,
+where no bound of a side is set, and `Min` and `Max` answer those bounds in force. A bound may be
+set to -999999999999999 or 999999999999999, the fifteen digits of RFC 9651's Integer, and no
+further, so a count of more digits than any bound reaches is refused for its bound, whatever its
+digits, and never wraps. `MaxDigits` bounds the digits as written, leading zeros among them and the
+sign not, as RFC 9651 section 4.2.4 counts an Integer's: a digit past it is refused for `DIGIT` at
+its place, before the count is judged. A format of `AllowLeadingZeros`, `MaxDigits` 15 and the
+widest bounds reads RFC 9651's Date after its `@`.
+
+```go
+t, err := datetime.StandardEpochSeconds.Parse("1779013800")
+fmt.Println(t.UTC().Format(time.RFC3339), t.Location() == datetime.UnknownOffset(), err)
+seconds, err := datetime.StandardEpochSeconds.ParseSeconds("-1")
+fmt.Println(seconds, err)
+
+// A count names no offset, so a date-time format writes its instant with the unknown offset.
+out, _ := datetime.StandardDateTime.Append(nil, t)
+fmt.Println(string(out))
+
+// No leading zero is read unless a format allows it, and the years are 0000 to 9999.
+_, err = datetime.StandardEpochSeconds.Parse("007")
+fmt.Println(err)
+_, err = datetime.StandardEpochSeconds.Parse("253402300800")
+fmt.Println(err)
+// Output:
+// 2026-05-17T10:30:00Z true <nil>
+// -1 <nil>
+// 2026-05-17T10:30:00Z
+// datetime: not a count of seconds: a character that no count holds there, at byte 1
+// datetime: the value is after Max
+```
+
+```go
+// RFC 9651's Date after its "@": leading zeros, at most fifteen digits, and the widest bounds.
+sf, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{AllowLeadingZeros: true,
+	MaxDigits: new(int64(15)), Min: new(int64(-999999999999999)), Max: new(int64(999999999999999))})
+if err != nil {
+	panic(err)
+}
+seconds, err := sf.ParseSeconds("0001659578233")
+fmt.Println(seconds, err)
+_, err = sf.ParseSeconds("1000000000000000")
+fmt.Println(err)
+
+// A count is written with no leading zero, and an instant with a fraction is refused, not cut.
+out, err := sf.AppendSeconds(nil, seconds)
+fmt.Println(string(out), err)
+_, err = sf.Append(nil, time.UnixMilli(1500))
+fmt.Println(err)
+// Output:
+// 1659578233 <nil>
+// datetime: not a count of seconds: a character that no count holds there, at byte 15
+// 1659578233 <nil>
+// datetime: the instant has a fraction of a second, which a count of seconds cannot write
+```
+
+A count past the widest bound has a text, which no format writes, since a format writes only what
+its read reads: `strconv.FormatInt` writes it, and the hub's suite states four such counts.
+
 ## What it refuses
 
 A text that is no value gives a `*SyntaxError`, which `errors.As` and `errors.AsType` find. Its
@@ -381,7 +457,7 @@ meets.
 
 | `Reason` | Where | What is wrong |
 |---|---|---|
-| `DIGIT` | all | a character that is no digit where one belongs |
+| `DIGIT` | all | a character that is no digit where one belongs; of a count of seconds, the one reason, a digit after a leading `0` and a digit past `MaxDigits` among them |
 | `SEPARATOR` | date, time, date-time | not the `-`, `:` or `T` that belongs there (`T` and `t` both) |
 | `OFFSET` | time, date-time | neither a fraction nor an offset where one belongs |
 | `END` | all | the text ends where the form goes on |
@@ -408,7 +484,7 @@ No option moves a limit: a caller who needs the value stores it another way, or 
 another reader. A `*ConstraintError` holds the figure that a length was held to as `Bound`, the
 `MinLength` or the `MaxLength` in code points, and -1 for any other option. A `*SyntaxError`, a
 `*ConstraintError` and a `*LimitError` are each a `ParserError`, an interface that these three alone
-implement, so `errors.As` with a `ParserError` finds any refusal of a read of the five formats. A
+implement, so `errors.As` with a `ParserError` finds any refusal of a read of the six formats. A
 `*TextError`, which a write gives, and a `*RangeError` are none of them, and a duration or a period
 refused when it is written keeps its `MAGNITUDE`. A minor version may add a reason, or a kind of
 refusal; a caller that matches every reason, or every kind, keeps a default arm.
@@ -439,12 +515,14 @@ value.
 |---|---|---|---|
 | `Syntax` | every format | the reason and the index | `*SyntaxError` |
 | `Limit` | a time, a date-time, a duration, a period | the limit, its figure and the index | `*LimitError` |
-| `Length` | a duration, a period | the constraint, the count in code points and the bound | `*ConstraintError` with the bound |
+| `Length` | a duration, a period, a count | the constraint, the count in code points and the bound | `*ConstraintError` with the bound |
+| `MaxDigits` | a count | the figure of `MaxDigits` and the index of the first digit past it | `*SyntaxError` of `DIGIT` |
 | `FractionDigits` | a time, a date-time, a duration | the figure of `FractionDigits` | `*ConstraintError`, bound -1 |
 | `Bound` | every format | the constraint and the bound, of the value's type, a `MultipleOf` among them | `*ConstraintError`, bound -1 |
-| `Unwritable`, of a write | a date, a date-time, a duration | the `TextReason` | `*TextError` |
+| `Unwritable`, of a write | a date, a date-time, a duration, a count | the `TextReason` | `*TextError` |
 
 A time and a period have no `Unwritable`, since every `OffsetTime` and every `Period` has a text.
+A count has no `Limit`: a count past every bound is refused for its bound.
 
 ```go
 // A caller's refusal is handed the text and makes the error of its own, which may quote it.
@@ -470,11 +548,13 @@ default where it is unset, and `Min()` and its like with a `bool` of whether it 
 
 | Option | Formats | Admits |
 |---|---|---|
-| `MinLength` | duration, period | a text of at least this many code points, 0 or more |
-| `MaxLength` | duration, period | a text of at most this many code points, 1 to 512, 64 where unset |
+| `MinLength` | duration, period, count | a text of at least this many code points, 0 or more |
+| `MaxLength` | duration, period, count | a text of at most this many code points, 1 to 512, 64 where unset |
+| `AllowLeadingZeros` | count | a count led by zeros, `007` and `-00`; off, the digit after a leading `0` is refused for `DIGIT` |
+| `MaxDigits` | count | a count of at most this many digits as written, 1 to 512; a digit past it is refused for `DIGIT` |
 | `ZReading` | time, date-time | what `Z` means and how an offset of 0 is written: `ZReadingRFC9557`, the default, or `ZReadingRFC3339`; it refuses nothing |
 | `FractionDigits` | time, date-time, duration | a fraction of at most this many digits, 0 to 9; trailing zeros do not count |
-| `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax` | all five | the value at or past a bound, or strictly past it; one of each side at most, and the lower bound not after the upper, and below it where either is exclusive |
+| `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax` | all six | the value at or past a bound, or strictly past it; one of each side at most, and the lower bound not after the upper, and below it where either is exclusive; a count's, -999999999999999 to 999999999999999, and the years 0000 to 9999 of a side left unset, held to the other side as a bound set is |
 | `MultipleOf` | duration, period | a magnitude that is a whole multiple of this, which is above 0 |
 
 The order of a refusal is `FractionDigits`, `Min`, `ExclusiveMin`, `Max`, `ExclusiveMax`,
@@ -525,7 +605,7 @@ fmt.Println(d, err)
 
 | | Default | Upper bound |
 |---|---|---|
-| A duration or a period | 64 code points | 512 code points |
+| A duration, a period or a count of seconds | 64 code points | 512 code points |
 | A date, a time, a date-time | none: the form is judged to its end | none |
 
 A length is of the code points of the text as it is written: a character counts one however many
@@ -540,8 +620,8 @@ read where the text's length in bytes settles it, a text of more than four times
 bytes or of fewer bytes than the least, and read only as far as the count needs between: a text that
 is too long is refused for its length with a `*ConstraintError`, whatever else is wrong with it.
 
-**A write is held to the length as a read is**: a format writes a duration or a period only where
-its text is within `MinLength` and `MaxLength`, and no value has a text past the default.
+**A write is held to the length as a read is**: a format writes a duration, a period or a count only
+where its text is within `MinLength` and `MaxLength`, and no value has a text past the default.
 `Period.String` writes what a value holds, and nothing about its length. A date, a time and a
 date-time are read by their form and their form alone, and need no length, since a date is read to
 its eleventh octet at the most. A time or a date-time reads to the end of its fraction, however long
@@ -658,7 +738,8 @@ Against 1.0.0 the functions and the parsers are gone, and each is a call on a fo
 The parser beside an error of options was the zero one, which admits every value; the format beside
 one is `nil`. `ConstraintError.Bound` is an `int64`. A duration's or a period's write is held to the
 format's length. No answer of a read changed: every text is read or refused as 1.0.0 read or
-refused it, for the same reason at the same index. `CHANGELOG.md` lists each change.
+refused it, for the same reason at the same index. The count of seconds is new. `CHANGELOG.md`
+lists each change.
 
 ## Cost
 
@@ -686,6 +767,8 @@ alone.
 | `StandardDateTime.Append` | 35 octets, into a buffer with room | 49 ns | none |
 | `StandardDateTime.Append` | 35 octets, to nil | 60 ns | 48 B, once |
 | `StandardDuration.Append` | `PT26H3M4.123456789S`, into a buffer with room | 31 ns | none |
+| `StandardEpochSeconds.Parse` | `1779013800` | 22 ns | none |
+| `StandardEpochSeconds.AppendSeconds` | `1779013800`, into a buffer with room | 22 ns | none |
 | `time.Parse(time.RFC3339Nano)` | 35 octets | 96 ns | 160 B, 3 times |
 
 A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where

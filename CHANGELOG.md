@@ -6,10 +6,10 @@ every port; its patch is this port's own.
 ## Unreleased
 
 The functions and the parsers become formats, one for each form, which read and write a value under
-one set of options, for ltr8-io/ltr8-io-standards#99. The suite's pin moves to ltr8-io/ltr8-datetime
-at `53db188`, which adds a count of seconds; this port has no format of one yet, and declares that
-it lacks the capability `epoch_seconds`. Against 1.0.0 it removes released names; each break is
-listed here.
+one set of options, for ltr8-io/ltr8-io-standards#99, and a sixth format reads and writes a count
+of seconds from the epoch, for ltr8-io/ltr8-datetime#58. The suite's pin moves to
+ltr8-io/ltr8-datetime at `53db188`, which adds the count's cases. Against 1.0.0 it removes released
+names; each break is listed here.
 
 What a caller of 1.0.0 loses:
 
@@ -53,6 +53,24 @@ zero format panics where it is used, and `==` of two does not compile.
   no text, and `Unwritable` nothing of the value. A nil one is the library's errors. A refusal that
   answers a nil error panics.
 
+- `EpochSecondsFormat`, made by `NewEpochSecondsFormat` from `EpochSecondsOptions`, and
+  `StandardEpochSeconds`: a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted,
+  read from `["-"] 1*DIGIT` to the `time.Time` of its instant in `UnknownOffset()`, by `Parse` and
+  its forms, to the `int64` count by `ParseSeconds` and its forms, and to the text as given by
+  `ParseString`, with `ParseEpochSecondsValue` and its forms; and written by `Append` of a
+  `time.Time`, `AppendSeconds` of a count and `AppendString`, with `Writable`, `WritableSeconds` and
+  `WritableString`. Its options are `AllowLeadingZeros`, off unless set; `MinLength` and
+  `MaxLength`, 0 and 64 unless set and 512 at most; `MaxDigits`, unset unless given and 1 to 512,
+  which holds a count's text to that many digits as written, leading zeros among them and the sign
+  not; and `Min`, `ExclusiveMin`, `Max` and `ExclusiveMax`, each an `*int64`, which are the years
+  0000 to 9999 where no bound of a side is set, and may be set to ±999,999,999,999,999 and no
+  further. A text not of the form, and a digit past `MaxDigits`, are refused with a `*SyntaxError`
+  of `ReasonDigit`; a length or a count the options refuse with a `*ConstraintError`. A `time.Time`
+  with a fraction of a second is refused, through `EpochSecondsWriteRefusal.Unwritable`, by default
+  with a `*TextError` of the new `TextReasonFraction`. `EpochSecondsReadRefusal` and
+  `EpochSecondsWriteRefusal` add `MaxDigits`, handed its figure and the index of the first digit
+  past it.
+
 What it must change:
 
 - Each removed call becomes a call on a format, and the README's table, From 1.0.0, gives the one
@@ -64,6 +82,7 @@ What it must change:
   as its read is, and its write of any value to the format's bounds, `FractionDigits` and
   `MultipleOf`: a write refuses for the option what a read would refuse.
 - Two formats of the same reading are two values, where two parsers of the same reading were `==`.
+- A switch over a `TextReason` meets `TextReasonFraction`, which a write of a count alone gives.
 
 No answer of a read changed: every text of the five formats is read or refused as 1.0.0 read or
 refused it, for the same reason at the same index, and every value written by a standard format is

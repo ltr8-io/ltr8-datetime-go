@@ -87,6 +87,8 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 			must(t, err)
 			pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: tc.min, MaxLength: tc.max})
 			must(t, err)
+			ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MinLength: tc.min, MaxLength: tc.max})
+			must(t, err)
 			type entry struct {
 				name  string
 				parse func(string) error
@@ -95,6 +97,7 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 			entries := []entry{
 				{"DurationParser", func(s string) error { _, err := du.Parse(s); return err }, du.Valid},
 				{"PeriodParser", func(s string) error { _, err := pe.Parse(s); return err }, pe.Valid},
+				{"EpochSecondsFormat", func(s string) error { _, err := ep.ParseSeconds(s); return err }, ep.Valid},
 			}
 			if tc.plain {
 				entries = append(entries,
@@ -104,6 +107,10 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 						datetime.StandardDuration.Valid},
 					entry{"the zero PeriodParser", func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err },
 						datetime.StandardPeriod.Valid},
+					entry{"StandardEpochSeconds", func(s string) error {
+						_, err := datetime.StandardEpochSeconds.Parse(s)
+						return err
+					}, datetime.StandardEpochSeconds.Valid},
 					entry{"UnmarshalText of a Period", func(s string) error {
 						var p datetime.Period
 						return p.UnmarshalText(unsafe.Slice(unsafe.StringData(s), len(s)))

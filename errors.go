@@ -17,7 +17,9 @@ type Reason string
 
 const (
 	// ReasonDigit: no digit where one belongs, a fraction's first digit among them. The index is
-	// that character.
+	// that character. Of a count of seconds it is the one reason: the first character that no
+	// count holds there, a digit after a leading 0 and a digit past MaxDigits among them, or the
+	// text's length where no digit has come.
 	ReasonDigit Reason = "DIGIT"
 	// ReasonSeparator: not the "-", ":" or "T" that the form has there. A "t" is read as a "T".
 	// The index is that character.
@@ -70,18 +72,19 @@ const (
 	reasonMonthsRange    Reason = "MONTHS_RANGE"
 )
 
-// The five things that a text is read as, which a message names.
+// The six things that a text is read as, which a message names.
 const (
-	whatDate     = "date"
-	whatTime     = "time"
-	whatDateTime = "date-time"
-	whatDuration = "duration"
-	whatPeriod   = "period"
+	whatDate         = "date"
+	whatTime         = "time"
+	whatDateTime     = "date-time"
+	whatDuration     = "duration"
+	whatPeriod       = "period"
+	whatEpochSeconds = "count of seconds"
 )
 
-// A SyntaxError is the refusal of a text that is no date, time, date-time, duration or period of
-// the library. It holds nothing of the text, and its message quotes none of it, so it is safe to
-// log.
+// A SyntaxError is the refusal of a text that is no date, time, date-time, duration, period or
+// count of seconds of the library. It holds nothing of the text, and its message quotes none of it,
+// so it is safe to log.
 type SyntaxError struct {
 	// Reason is why the text is refused.
 	Reason Reason
@@ -125,6 +128,9 @@ func (e *SyntaxError) Error() string {
 	name := e.what
 	if name == "" {
 		name = "value"
+	}
+	if name == whatEpochSeconds && e.Reason == ReasonDigit {
+		what = "a character that no count holds there"
 	}
 	return "datetime: not a " + name + ": " + what + ", at byte " + strconv.Itoa(e.Index)
 }
@@ -297,6 +303,9 @@ const (
 	// TextReasonMagnitude: a duration of -2^63 nanoseconds, the one that a time.Duration holds
 	// past the library's range of 2^63 - 1 either side of zero.
 	TextReasonMagnitude TextReason = "MAGNITUDE"
+	// TextReasonFraction: a time.Time with a fraction of a second, which a count of seconds cannot
+	// write, and which an [EpochSecondsFormat] refuses rather than cut.
+	TextReasonFraction TextReason = "FRACTION"
 )
 
 // A TextError is the refusal to write a value as text. A year is that of the value in its own
@@ -318,6 +327,8 @@ func (e *TextError) Error() string {
 		return "datetime: the offset is 24 hours or more, which the form cannot write"
 	case TextReasonMagnitude:
 		return "datetime: the duration is -2^63 nanoseconds, past the range of 2^63 - 1 either side of zero"
+	case TextReasonFraction:
+		return "datetime: the instant has a fraction of a second, which a count of seconds cannot write"
 	}
 	return "datetime: the value has no text: " + string(e.Reason)
 }

@@ -105,20 +105,19 @@ var wantMarked = map[string]int{"octets": 511, "lone_surrogates": 27, "YEAR": 8,
 // The port's declarations of what it lacks, which docs/differences.md of the hub states. A Go
 // string is bytes and holds no lone surrogate; a time.Duration holds -2^63 and no more than
 // 2^63 - 1 in magnitude, and its one value past the library's range is tested by TestDurationText;
-// a Period is 32 bits of months; and this port has no format of a count of seconds yet.
-var declared = []string{"lone_surrogates", "MAGNITUDE", "MONTHS_RANGE", "epoch_seconds"}
+// and a Period is 32 bits of months.
+var declared = []string{"lone_surrogates", "MAGNITUDE", "MONTHS_RANGE"}
 
 const (
-	// wantSkipped is the cases that the declarations mark, a case that two of them mark counted
-	// once: every case of a count of seconds, and the 20 others of a lone surrogate.
-	wantSkipped = 1451 + 20 + 4 + 2
+	// wantSkipped is the cases that the declarations mark: the 27 of a lone surrogate, 7 of them of
+	// a count of seconds, and the values past a duration's and a period's range.
+	wantSkipped = 27 + 4 + 2
 	// wantOctets is the cases of the capability this port has that are run, which the one read of a
-	// string serves, and their number is asserted: all but the 23 of a count of seconds.
-	wantOctets = 511 - 23
-	// wantNegative is the cases that state a length or fraction_digits below 0, which this port's
-	// int64 holds and refuses: the contract's ten but the three of a count of seconds, run and not
-	// skipped.
-	wantNegative = 7
+	// string serves, and their number is asserted: all of them.
+	wantOctets = 511
+	// wantNegative is the cases that state a length, fraction_digits or max_digits below 0, which
+	// this port's int64 holds and refuses: the contract's ten.
+	wantNegative = 10
 	// wantYear is the cases of a year that the form cannot write, which this port asks, since a
 	// Date and a time.Time hold a year of any sign.
 	wantYear = 8
@@ -714,6 +713,135 @@ func monthsOf(f *datetime.PeriodFormat) []namedRead {
 		func(s []byte, from, end int) (any, bool) { return try(f.TryParseMonthsBytes(s, from, end)) })
 }
 
+func valueOfEpochSeconds(f *datetime.EpochSecondsFormat) []namedRead {
+	return forms("ParseValue", any(nil), false,
+		func(s string) (any, error) { return datetime.ParseEpochSecondsValue(f, s, epochValue) },
+		func(s string, from, to int) (any, error) {
+			return datetime.ParseEpochSecondsValueRange(f, s, from, to, epochValue)
+		},
+		func(s []byte, from, to int) (any, error) {
+			return datetime.ParseEpochSecondsValueBytes(f, s, from, to, epochValue)
+		},
+		func(s string) (any, bool) { return datetime.TryParseEpochSecondsValue(f, s, epochValue) },
+		func(s string, from, to int) (any, bool) {
+			return datetime.TryParseEpochSecondsValueRange(f, s, from, to, epochValue)
+		},
+		func(s []byte, from, to int) (any, bool) {
+			return datetime.TryParseEpochSecondsValueBytes(f, s, from, to, epochValue)
+		})
+}
+
+// epochValue is the instant of a count as the reader makes it, and the zero time.Time is what a
+// refused read of the count answers beside its 0.
+func epochValue(seconds int64) any { return time.Unix(seconds, 0).In(datetime.UnknownOffset()) }
+
+func secondsOf(f *datetime.EpochSecondsFormat) []namedRead {
+	to := func(n int64, err error) (any, error) {
+		if err != nil {
+			return time.Time{}, err
+		}
+		return epochValue(n), nil
+	}
+	try := func(n int64, ok bool) (any, bool) {
+		if !ok {
+			if n != 0 {
+				return n, false
+			}
+			return time.Time{}, false
+		}
+		return epochValue(n), true
+	}
+	return forms("ParseSeconds", any(time.Time{}), false,
+		func(s string) (any, error) { return to(f.ParseSeconds(s)) },
+		func(s string, from, end int) (any, error) { return to(f.ParseSecondsRange(s, from, end)) },
+		func(s []byte, from, end int) (any, error) { return to(f.ParseSecondsBytes(s, from, end)) },
+		func(s string) (any, bool) { return try(f.TryParseSeconds(s)) },
+		func(s string, from, end int) (any, bool) { return try(f.TryParseSecondsRange(s, from, end)) },
+		func(s []byte, from, end int) (any, bool) { return try(f.TryParseSecondsBytes(s, from, end)) })
+}
+
+// A count's write by its parts is of its seconds, where the instant holds no fraction; one that
+// does the count cannot state, and Append is asked in its place.
+func appendSecondsOf(f *datetime.EpochSecondsFormat) func([]byte, time.Time) ([]byte, error) {
+	return func(dst []byte, t time.Time) ([]byte, error) {
+		if t.Nanosecond() != 0 {
+			return f.Append(dst, t)
+		}
+		return f.AppendSeconds(dst, t.Unix())
+	}
+}
+
+func writableSecondsOf(f *datetime.EpochSecondsFormat) func(time.Time) bool {
+	return func(t time.Time) bool {
+		if t.Nanosecond() != 0 {
+			return f.Writable(t)
+		}
+		return f.WritableSeconds(t.Unix())
+	}
+}
+
+// widest is the widest a count's bound may be, either side of zero.
+const widest = 999999999999999
+
+// epochWriting writes every count a bound may be, of any length a count's text has: the count's
+// text, which the case's text states, is what it writes.
+var epochWriting = func() *datetime.EpochSecondsFormat {
+	f, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{Min: new(int64(-widest)),
+		Max: new(int64(widest)), MaxLength: new(int64(512))})
+	if err != nil {
+		panic(err)
+	}
+	return f
+}()
+
+func judgeEpochSeconds(c suiteCase, got any) error {
+	m, err := object(c.accepted, []string{"seconds", "text"}, []string{"date_time"})
+	if err != nil {
+		return err
+	}
+	n, err := integers(m, "seconds")
+	if err != nil {
+		return err
+	}
+	var text string
+	if err := json.Unmarshal(m["text"], &text); err != nil {
+		return err
+	}
+	t := got.(time.Time)
+	if t.Unix() != n["seconds"] || t.Nanosecond() != 0 || t.Location() != datetime.UnknownOffset() {
+		return fmt.Errorf("the instant is %d.%09d seconds in %v, want %d seconds in the unknown offset", t.Unix(),
+			t.Nanosecond(), t.Location(), n["seconds"])
+	}
+	// The text answer is the count's one text, which the writer writes.
+	out, err := epochWriting.AppendSeconds(nil, t.Unix())
+	if err != nil || string(out) != text {
+		return fmt.Errorf("the count's text is %q, %v, want %q", out, err, text)
+	}
+	if raw, ok := m["date_time"]; ok {
+		var want string
+		if err := json.Unmarshal(raw, &want); err != nil {
+			return err
+		}
+		out, err := datetime.StandardDateTime.Append(nil, t)
+		if err != nil || string(out) != want {
+			return fmt.Errorf("the date-time of the count is %q, %v, want %q", out, err, want)
+		}
+	}
+	return nil
+}
+
+func makeEpochSeconds(c suiteCase) (any, error) {
+	m, err := fieldsOf(c.value, "seconds", "nanosecond")
+	if err != nil {
+		return nil, err
+	}
+	n, err := integers(m, "seconds", "nanosecond")
+	if err != nil {
+		return nil, err
+	}
+	return time.Unix(n["seconds"], n["nanosecond"]).In(datetime.UnknownOffset()), nil
+}
+
 // partsOfDateTime are the fields a write by parts is given for a time.Time, and false where its
 // offset holds seconds, which no part in minutes states.
 func partsOfDateTime(t time.Time) (year int64, month, day, hour, minute, second, nanosecond, offset int, unknown, ok bool) {
@@ -735,6 +863,8 @@ type format struct {
 // optionValues are the options of a case, made as the library takes them.
 type optionValues struct {
 	minLength, maxLength, fractionDigits *int64
+	maxDigits                            *int64
+	allowLeadingZeros                    bool
 	min, exclusiveMin, max, exclusiveMax any
 	multipleOf                           any
 	zReading                             datetime.ZReading
@@ -844,6 +974,22 @@ var theFormats = map[string]format{
 		judge: judgePeriod,
 		value: makePeriod,
 	},
+	"epoch-seconds": {
+		make: func(o optionValues) (asked, error) {
+			f, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{
+				AllowLeadingZeros: o.allowLeadingZeros, MinLength: o.minLength, MaxLength: o.maxLength,
+				MaxDigits: o.maxDigits, Min: ptr[int64](o.min), ExclusiveMin: ptr[int64](o.exclusiveMin),
+				Max: ptr[int64](o.max), ExclusiveMax: ptr[int64](o.exclusiveMax)})
+			if err != nil {
+				return asked{}, nilBeside(f, err)
+			}
+			return askedOf(f, time.Time{}, append(valueOfEpochSeconds(f), secondsOf(f)...), appendSecondsOf(f),
+				writableSecondsOf(f)), nil
+		},
+		zero:  time.Time{},
+		judge: judgeEpochSeconds,
+		value: makeEpochSeconds,
+	},
 }
 
 // nilBeside is the error of options that make no format, and is itself an error where a format
@@ -880,11 +1026,22 @@ var standard = map[string]func() asked{
 		f := datetime.StandardPeriod
 		return askedOf(f, datetime.Period{}, append(valueOfPeriod(f), monthsOf(f)...), nil, nil)
 	},
+	"epoch-seconds": func() asked {
+		f := datetime.StandardEpochSeconds
+		return askedOf(f, time.Time{}, append(valueOfEpochSeconds(f), secondsOf(f)...), appendSecondsOf(f),
+			writableSecondsOf(f))
+	},
 }
 
 // readBound reads a bound or a step, which the suite states as a text of the format, with the
 // library's standard format of that form.
 func readBound(format string, raw json.RawMessage) (any, error) {
+	if format == "epoch-seconds" {
+		// A count's bound is a count, an integer of the case format.
+		var n int64
+		err := json.Unmarshal(raw, &n)
+		return n, err
+	}
 	points, err := readText(raw)
 	if err != nil {
 		return nil, err
@@ -907,7 +1064,7 @@ func readBound(format string, raw json.RawMessage) (any, error) {
 // the writer is made: the greatest length a format holds and no other option of the text.
 func optionsOf(c suiteCase, keep func(name string) bool) (o optionValues, negative bool, err error) {
 	for name, field := range map[string]**int64{"min_length": &o.minLength, "max_length": &o.maxLength,
-		"fraction_digits": &o.fractionDigits} {
+		"fraction_digits": &o.fractionDigits, "max_digits": &o.maxDigits} {
 		raw, ok := c.options[name]
 		if !ok || !keep(name) {
 			continue
@@ -929,6 +1086,11 @@ func optionsOf(c suiteCase, keep func(name string) bool) (o optionValues, negati
 			return o, false, fmt.Errorf("the option %s: %w", name, err)
 		}
 	}
+	if raw, ok := c.options["allow_leading_zeros"]; ok && keep("allow_leading_zeros") {
+		if err := json.Unmarshal(raw, &o.allowLeadingZeros); err != nil {
+			return o, false, err
+		}
+	}
 	if raw, ok := c.options["z_reading"]; ok && keep("z_reading") {
 		var name string
 		if err := json.Unmarshal(raw, &name); err != nil {
@@ -948,8 +1110,11 @@ func optionsOf(c suiteCase, keep func(name string) bool) (o optionValues, negati
 
 func allOptions(string) bool { return true }
 
-// onTheText says which options are of the text: those that name a length.
-func onTheText(name string) bool { return name == "min_length" || name == "max_length" }
+// onTheText says which options are of the text: those that name a length, and a count's leading
+// zeros and bound on its digits.
+func onTheText(name string) bool {
+	return name == "min_length" || name == "max_length" || name == "allow_leading_zeros" || name == "max_digits"
+}
 
 // onTheValue says which options judge the value, all but those of the text.
 func onTheValue(name string) bool { return !onTheText(name) }
@@ -961,8 +1126,11 @@ func writer(c suiteCase) (asked, error) {
 	if err != nil {
 		return asked{}, err
 	}
-	if c.format == "duration" || c.format == "period" {
+	if c.format == "duration" || c.format == "period" || c.format == "epoch-seconds" {
 		o.maxLength = new(int64(512))
+	}
+	if c.format == "epoch-seconds" {
+		o.min, o.max = int64(-widest), int64(widest)
 	}
 	return theFormats[c.format].make(o)
 }
@@ -1064,7 +1232,7 @@ func judgeRefusal(c suiteCase, err error, moved int) error {
 			return fmt.Errorf("refused by %s, want %s", refusal.Constraint, camel(c.constraint))
 		}
 		want := int64(-1)
-		if onTheText(c.constraint) {
+		if c.constraint == "min_length" || c.constraint == "max_length" {
 			want = lengthBound(c)
 		}
 		if refusal.Bound != want {
@@ -1184,19 +1352,27 @@ func judgeViolation(c suiteCase, f format) error {
 			of.maxLength = new(int64(512))
 		}
 	}
+	if c.format == "epoch-seconds" {
+		// A count's default range would refuse it again, so the widest bounds stand in for the
+		// case's; a count past them no read gives, and no judgement is asked.
+		of.min, of.max = int64(-widest), int64(widest)
+	}
 	reading, err := f.make(of)
 	if err != nil {
 		return fmt.Errorf("the options without those of the value are refused: %w", err)
 	}
 	value := reading.reads[3].call(c.text) // Parse
 	if value.err != nil {
+		if c.format == "epoch-seconds" {
+			return nil
+		}
 		return fmt.Errorf("the text read with no option on the value is refused: %w", value.err)
 	}
 	all, _, err := optionsOf(c, onTheValue)
 	if err != nil {
 		return err
 	}
-	if c.format == "duration" || c.format == "period" {
+	if c.format == "duration" || c.format == "period" || c.format == "epoch-seconds" {
 		all.maxLength = new(int64(512))
 	}
 	judging, err := f.make(all)
@@ -1358,7 +1534,40 @@ func askValue(c suiteCase, f format) error {
 	if err != nil {
 		return err
 	}
+	if t, ok := v.(time.Time); ok && c.format == "epoch-seconds" && c.written != nil &&
+		(t.Unix() < -widest || t.Unix() > widest) {
+		return pastTheWidest(c, w.writes, t)
+	}
 	return judgeWritten(c, w.writes, v)
+}
+
+// pastTheWidest asks the write of a count past the widest bound, which a case states and no format
+// writes: a format writes only what its read reads, and no bound reaches the count, so each write
+// is refused for Min or Max. The count's text, which the case states, is the host's: strconv writes
+// "-" and the digits with no leading zero, as the format writes every count it admits.
+func pastTheWidest(c suiteCase, w writes, t time.Time) error {
+	want := datetime.ConstraintMax
+	if t.Unix() < 0 {
+		want = datetime.ConstraintMin
+	}
+	for _, write := range []func([]byte, any) ([]byte, error){w.append, w.appendParts} {
+		dst, sentinel := destination()
+		out, err := write(dst, t)
+		var refusal *datetime.ConstraintError
+		if !errors.As(err, &refusal) || refusal.Constraint != want {
+			return fmt.Errorf("a count past the widest bound is written %q, %v, want a refusal for %s", out, err, want)
+		}
+		if err := untouched(out, dst, sentinel); err != nil {
+			return err
+		}
+	}
+	if w.writable(t) || w.writableParts(t) {
+		return errors.New("Writable answers true of a count past the widest bound")
+	}
+	if got := strconv.FormatInt(t.Unix(), 10); got != *c.written {
+		return fmt.Errorf("the count's text is %q, want %q", got, *c.written)
+	}
+	return nil
 }
 
 // fieldsOf reads the fields of an accepted case, or of a value.
@@ -1566,11 +1775,10 @@ func TestWhatIsSkippedIsWhatIsDeclared(t *testing.T) {
 	}
 	for _, c := range cases {
 		skipped := slices.ContainsFunc(marks(c), func(name string) bool { return slices.Contains(declared, name) })
-		want := c.loneSurrogate || c.value != nil && (c.reason == "MAGNITUDE" || c.reason == "MONTHS_RANGE") ||
-			c.format == "epoch-seconds"
+		want := c.loneSurrogate || c.value != nil && (c.reason == "MAGNITUDE" || c.reason == "MONTHS_RANGE")
 		if skipped != want {
-			t.Errorf("%s: skipped %v, and holds a lone surrogate, a refusal of a declared reason or a count of seconds %v",
-				c.id, skipped, want)
+			t.Errorf("%s: skipped %v, and holds a lone surrogate or a refusal of a declared reason %v", c.id,
+				skipped, want)
 		}
 	}
 }
