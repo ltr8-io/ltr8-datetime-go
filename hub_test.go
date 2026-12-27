@@ -812,7 +812,11 @@ func judgeEpochSeconds(c suiteCase, got any) error {
 		return fmt.Errorf("the instant is %d.%09d seconds in %v, want %d seconds in the unknown offset", t.Unix(),
 			t.Nanosecond(), t.Location(), n["seconds"])
 	}
-	// The text answer is the count's one text, which the writer writes.
+	// The case's text is the count's canonical text. No read of this port answers it: ParseString
+	// answers the text as given, "-0" and, under AllowLeadingZeros, "007", as the Java's readString
+	// does. So the runner holds the text to the writer of the count in place of a read, until the
+	// hub rules which read, if any, answers the canonical text (its README's choices, awaiting a
+	// ruling).
 	out, err := epochWriting.AppendSeconds(nil, t.Unix())
 	if err != nil || string(out) != text {
 		return fmt.Errorf("the count's text is %q, %v, want %q", out, err, text)

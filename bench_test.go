@@ -149,11 +149,19 @@ func BenchmarkTooLong(b *testing.B) {
 		}
 	})
 	// The library's own error holds the text's count, so Parse counts a text refused for its length
-	// whole, where Valid reads none of it.
-	for _, text := range []string{"PT" + strings.Repeat("0", 254) + "S", "PT" + strings.Repeat("0", 1<<20) + "S"} {
-		b.Run(fmt.Sprint(len(text), " octets, Parse"), func(b *testing.B) {
+	// whole, where Valid reads none of it. The count's cost is the text's: ASCII, characters of two
+	// to four octets, and ill-formed octets, each maximal subpart of which counts one.
+	for _, tc := range []struct{ name, text string }{
+		{"ASCII", "PT" + strings.Repeat("0", 1<<20-3) + "S"},
+		{"characters of two to four octets", "P" + strings.Repeat("é€😀", (1<<20)/9) + "Y"},
+		{"ill-formed octets", "P" + strings.Repeat("\xff", 1<<20-2) + "Y"},
+	} {
+		if _, err := datetime.StandardPeriod.Parse(tc.text); err == nil {
+			b.Fatal("a text past the default is read")
+		}
+		b.Run("1 MiB of "+tc.name+", Parse", func(b *testing.B) {
 			for b.Loop() {
-				_, benchError = datetime.StandardDuration.Parse(text)
+				_, benchError = datetime.StandardPeriod.Parse(tc.text)
 			}
 		})
 	}

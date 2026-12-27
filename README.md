@@ -656,9 +656,12 @@ as a field, an element of a slice and a value of a map. A `Date` is also the key
   pointer or a `string`. `String` gives the same text, and a year outside them as `Date.String`
   says.
 - `UnmarshalText` reads exactly as `StandardDate`, `StandardTime` and `StandardPeriod` do, as at
-  1.0.0, under the default length. It refuses a text of more than 256 octets, the default's four
-  times, without a read of it, counts one of 65 to 256, copies none and keeps nothing of the octets.
-  A refusal is the same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No
+  1.0.0, under the default length, and answers what 1.0.0 answered. A text of more than 256 octets,
+  the default's four times, is judged unread, and one of 65 to 256 counted as far as the judgement
+  needs; a text refused for its length is then counted whole for the error's `Count`, so 1 MiB costs
+  as its row in Cost says. It copies none of the octets and keeps nothing of them. A refusal is the
+  same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. A caller who wants
+  no count of a long text asks `TryParseBytes` or `ValidBytes` of the standard format first. No
   period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText`
   reads every one back. A text of more than 64 code points, which a format with a raised `MaxLength`
   reads, is one of leading zeros, and a field that may hold one is a `string`.
@@ -770,8 +773,9 @@ alone.
 | `StandardDuration.Valid` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 396 ns | none |
 | `Valid` of a duration format of `MaxLength` 512 | 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
 | `StandardDuration.Valid` | a text of more than 256 octets, any to 1 MiB, refused unread | 6 ns | none |
-| `StandardDuration.Parse` | a text of 257 octets, refused for its length and counted whole for the error's `Count` | 0.1 µs | 32 B, once |
-| `StandardDuration.Parse` | a text of 1 MiB, refused for its length and counted whole | 0.25 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of ASCII, refused for its length and counted whole for the error's `Count` | 0.35 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of characters of two to four octets, `é€😀`, refused and counted whole | 1.1 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of ill-formed octets, `0xFF`, refused and counted whole: the dearest | 5.9 ms | 32 B, once |
 | `StandardTime.Valid` | a fraction of 1 KiB, refused | 0.59 µs | none |
 | `Valid` of a time, a date-time | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
 | `Date.String` | | 14 ns | 16 B, once |
@@ -784,7 +788,9 @@ alone.
 
 A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where
 its length is past the default and not yet more than four times it, by `Valid` and the quiet reads;
-`Parse` counts a text refused for its length whole, about 0.24 ns an octet, for the error's `Count`.
+`Parse` counts a text refused for its length whole for the error's `Count`, from about 0.3 ns an
+octet of ASCII to about 6 ns an octet of ill-formed octets, each maximal subpart of which counts
+one; a caller who takes long texts from a stranger and wants no count asks `TryParse` or `Valid`.
 **A time and a date-time have no length to judge first, and the dearest text of them is a long
 fraction:** the form is judged to its end before the length of the fraction is, since a fault of the
 form is earlier in the contract's order, so `10:00:00.` and a million nines and a `Z` is read to its
