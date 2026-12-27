@@ -230,7 +230,7 @@ func refuseDurationRead[T text](f *DurationFormat, text T, from, to int, j judge
 		return libraryError(j, from+j.index, whatDuration, false, f.lengthFigure(j.constraint()),
 			readCount(text[from:to], j))
 	}
-	s := whole(text)
+	s := handed(text, to)
 	switch j.kind {
 	case refusedLength:
 		return answered(f.read.Length(s, from, to, f, j.constraint(), codePoints(text[from:to]),

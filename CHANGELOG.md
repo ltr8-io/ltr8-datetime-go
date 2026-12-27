@@ -22,21 +22,23 @@ What a caller of 1.0.0 loses:
 
 What it gains:
 
-- `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`, each
-used as a pointer: an immutable value that reads a text to the value and writes the value, made by
-`NewDateFormat` and its like from the options of 1.0.0's names, which gain `ReadRefusal` and
-`WriteRefusal`. Each is named for the hub's name of what it reads: the time's is `TimeFormat`, made
-by `NewTimeFormat` from `OffsetTimeOptions`, and answers an `OffsetTime`. `StandardDate`,
-`StandardTime`, `StandardDateTime`, `StandardDuration` and `StandardPeriod` are the formats of no
-option. A method of each option's name answers what holds in a format, the defaults among it. The
-zero format panics where it is used, and `==` of two does not compile.
+- `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`, each used as a
+  pointer: an immutable value that reads a text to the value and writes the value, made by
+  `NewDateFormat` and its like from the options of 1.0.0's names, which gain `ReadRefusal` and
+  `WriteRefusal`. Each is named for the hub's name of what it reads: the time's is `TimeFormat`,
+  made by `NewTimeFormat` from `OffsetTimeOptions`, and answers an `OffsetTime`. `StandardDate`,
+  `StandardTime`, `StandardDateTime`, `StandardDuration` and `StandardPeriod` are the formats of no
+  option. A method of each option's name answers what holds in a format, the defaults among it. The
+  zero format panics where it is used, and `==` of two does not compile.
 - The reads of each, of a `string`, a range of one and a range of a `[]byte`: `Parse`,
   `ParseRange` and `ParseBytes`; `TryParse` and its two, which answer `false` and make no error
   where the read refuses; `ParseString` and its two, which answer the text as given, judged as
   `Parse` judges it, and `TryParseString` and its two; and `Valid`, `ValidRange` and `ValidBytes`.
   A duration's format reads its count, `ParseNanoseconds`, and a period's its months,
   `ParseMonths`, each in the same six forms. An index of a range counts from the start of the text
-  given. A read of octets judges them where they are.
+  given. A read of octets judges them where they are. A range out of order or past `len(text)`
+  panics with the library's message before any octet is read, a range of a `[]byte` within its
+  `cap` among them.
 - `ParseDateValue`, `ParseTimeValue`, `ParseDateTimeValue`, `ParseDurationValue` and
   `ParsePeriodValue`, each with its `Range` and `Bytes` and a `TryParse` of each: a read that hands
   the fields of the value to a function of the caller's, called once the text is judged.
@@ -49,9 +51,9 @@ zero format panics where it is used, and `==` of two does not compile.
   refused write answers the destination as it was.
 - `DateReadRefusal`, `DateWriteRefusal` and their like for each format, interfaces whose methods
   make the error a refused read or write returns, each handed the format: a read's the very string
-  the read was given and its range, and a write's the text and never the value, a write's `Length`
-  no text, and `Unwritable` nothing of the value. A nil one is the library's errors. A refusal that
-  answers a nil error panics.
+  the read was given and its range, a read of octets a copy of the array up to the range's end, and
+  a write's the text and never the value, a write's `Length` no text, and `Unwritable` nothing of
+  the value. A nil one is the library's errors. A refusal that answers a nil error panics.
 
 - `EpochSecondsFormat`, made by `NewEpochSecondsFormat` from `EpochSecondsOptions`, and
   `StandardEpochSeconds`: a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted,

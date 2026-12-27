@@ -288,7 +288,7 @@ func refuseEpochSecondsRead[T text](f *EpochSecondsFormat, text T, from, to int,
 		return libraryError(j, from+j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()),
 			readCount(text[from:to], j))
 	}
-	s := whole(text)
+	s := handed(text, to)
 	switch j.kind {
 	case refusedLength:
 		return answered(f.read.Length(s, from, to, f, j.constraint(), codePoints(text[from:to]),

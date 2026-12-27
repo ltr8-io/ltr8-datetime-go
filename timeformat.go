@@ -173,7 +173,7 @@ func refuseOffsetTimeRead[T text](f *TimeFormat, text T, from, to int, j judged)
 	if f.read == nil {
 		return libraryError(j, from+j.index, whatTime, false, 0, -1)
 	}
-	s := whole(text)
+	s := handed(text, to)
 	switch j.kind {
 	case refusedBound:
 		return answered(f.read.Bound(s, from, to, f, j.constraint(), f.b.bound(j.constraint())),

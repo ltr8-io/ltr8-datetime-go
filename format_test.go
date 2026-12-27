@@ -369,7 +369,7 @@ func handed(t *testing.T, err error) call {
 
 // Each method of a caller's read refusal is called where the library's own error would be made,
 // and is handed the very text, the range, the format, why, and the figures. A read of octets hands
-// the whole array as a string. Its error is returned as it is.
+// a copy of the array up to the range's end. Its error is returned as it is.
 func TestAReadRefusalIsHandedTheTextAndTheFormat(t *testing.T) {
 	text := "\U0001F600xx"
 	padded := func(s string) (string, int, int) { return text + s + "yy", len(text), len(text) + len(s) }
@@ -389,7 +389,8 @@ func TestAReadRefusalIsHandedTheTextAndTheFormat(t *testing.T) {
 		index: from + 8, format: d})
 	whole, from, to = padded("2026-02-01")
 	_, err = d.ParseBytes([]byte(whole), from, to)
-	check("a date's bound, of octets", handed(t, err), call{method: "Bound", text: whole, from: from, to: to,
+	// A read of octets hands a copy of the array up to the range's end.
+	check("a date's bound, of octets", handed(t, err), call{method: "Bound", text: whole[:to], from: from, to: to,
 		constraint: datetime.ConstraintMax, bound: *date(t, "2026-01-01"), format: d})
 	if _, ok := d.TryParse("2026-02-30"); ok || d.Valid("2026-02-01") {
 		t.Error("a Try or a Valid read admits what Parse refuses")
@@ -444,7 +445,7 @@ func TestAReadRefusalIsHandedTheTextAndTheFormat(t *testing.T) {
 	must(t, err)
 	whole, from, to = padded("-1234")
 	_, err = ep.ParseBytes([]byte(whole), from, to)
-	check("a count's digits, of octets", handed(t, err), call{method: "MaxDigits", text: whole, from: from, to: to,
+	check("a count's digits, of octets", handed(t, err), call{method: "MaxDigits", text: whole[:to], from: from, to: to,
 		figures: []int64{3}, index: from + 4, format: ep})
 	whole, from, to = padded("12é456")
 	_, err = ep.ParseRange(whole, from, to)
@@ -624,14 +625,9 @@ func TestARangeOutOfTheTextPanics(t *testing.T) {
 		"ValidRange past the end":  func() { datetime.StandardPeriod.ValidRange("P1M", 1, 4) },
 		"a value function's range": func() { _, _ = datetime.ParsePeriodValueRange(datetime.StandardPeriod, "P1M", -1, 2, periodValue) },
 	} {
-		func() {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("%s: no panic", name)
-				}
-			}()
-			use()
-		}()
+		if got := panicOf(use); !strings.HasPrefix(got, "datetime: the range [") {
+			t.Errorf("%s: %q, want the library's panic", name, got)
+		}
 	}
 	_, err := datetime.StandardDate.ParseRange("xx2026-13-01", 2, 12)
 	var s *datetime.SyntaxError

@@ -195,7 +195,7 @@ func refusePeriodRead[T text](f *PeriodFormat, text T, from, to int, j judged) e
 		return libraryError(j, from+j.index, whatPeriod, negative, f.lengthFigure(j.constraint()),
 			readCount(text[from:to], j))
 	}
-	s := whole(text)
+	s := handed(text, to)
 	switch j.kind {
 	case refusedLength:
 		return answered(f.read.Length(s, from, to, f, j.constraint(), codePoints(text[from:to]),

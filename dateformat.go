@@ -86,8 +86,9 @@ func (f *DateFormat) check() {
 // A DateReadRefusal makes the error that a refused read of a [DateFormat] returns, and the read
 // returns it as it is. A format is made with one, or with nil for the library's own. A method is
 // called only where a read refuses: never by a TryParse or a Valid. Each is handed the very string
-// the read was given, the same string, and the range read; a read of a []byte hands the whole array
-// as a new string, made for the call alone, whose every byte is the array's. Then the format that
+// the read was given, the same string, and the range read; a read of a []byte hands a copy of the
+// array up to the range's end as a new string, made for the call alone, whose every byte is the
+// array's and every index an index into it. Then the format that
 // refused, and why. An error answered must not be nil: a nil one panics.
 type DateReadRefusal interface {
 	// Syntax is the error for text[from:to], which is no date: why, and where, as a byte index
@@ -139,7 +140,7 @@ func refuseDateRead[T text](f *DateFormat, text T, from, to int, j judged) error
 	if f.read == nil {
 		return libraryError(j, from+j.index, whatDate, false, 0, -1)
 	}
-	s := whole(text)
+	s := handed(text, to)
 	if j.kind == refusedBound {
 		return answered(f.read.Bound(s, from, to, f, j.constraint(), f.b.bound(j.constraint())),
 			"DateReadRefusal", "Bound")
