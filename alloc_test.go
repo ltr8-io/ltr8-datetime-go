@@ -68,15 +68,15 @@ func reasonOfRefusal(format, text string) (datetime.Reason, bool) {
 	var err error
 	switch format {
 	case "date":
-		_, err = datetime.ParseDate(text)
+		_, err = datetime.StandardDate.Parse(text)
 	case "time":
-		_, err = datetime.ParseOffsetTime(text)
+		_, err = datetime.StandardTime.Parse(text)
 	case "date-time":
-		_, err = datetime.ParseDateTime(text)
+		_, err = datetime.StandardDateTime.Parse(text)
 	case "duration":
-		_, err = datetime.ParseDuration(text)
+		_, err = datetime.StandardDuration.Parse(text)
 	case "period":
-		_, err = datetime.ParsePeriod(text)
+		_, err = datetime.StandardPeriod.Parse(text)
 	}
 	reason, _, ok := readRefusal(err)
 	return reason, ok
@@ -85,15 +85,15 @@ func reasonOfRefusal(format, text string) (datetime.Reason, bool) {
 func validOf(format string, text string) bool {
 	switch format {
 	case "date":
-		return datetime.ValidDate(text)
+		return datetime.StandardDate.Valid(text)
 	case "time":
-		return datetime.ValidOffsetTime(text)
+		return datetime.StandardTime.Valid(text)
 	case "date-time":
-		return datetime.ValidDateTime(text)
+		return datetime.StandardDateTime.Valid(text)
 	case "duration":
-		return datetime.ValidDuration(text)
+		return datetime.StandardDuration.Valid(text)
 	}
-	return datetime.ValidPeriod(text)
+	return datetime.StandardPeriod.Valid(text)
 }
 
 var reasonsOf = map[string][]datetime.Reason{
@@ -159,18 +159,18 @@ func TestValidOfAParserAllocatesNothing(t *testing.T) {
 	i0 := instantOf(t, "2026-06-01T00:00:00Z")
 	s0 := span(t, "PT1H")
 	p0 := period(t, "P6M")
-	dp, _ := datetime.NewDateParser(datetime.DateOptions{Min: d, ExclusiveMax: date(t, "2027-01-01")})
-	dx, _ := datetime.NewDateParser(datetime.DateOptions{ExclusiveMin: d, Max: date(t, "2027-01-01")})
-	tp, _ := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(3), Min: t0, ExclusiveMax: clock(t, "18:00:00Z")})
-	tx, _ := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ExclusiveMin: t0, Max: clock(t, "18:00:00Z")})
-	ip, _ := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(3), Min: i0, ExclusiveMax: instantOf(t, "2027-01-01T00:00:00Z")})
-	ix, _ := datetime.NewDateTimeParser(datetime.DateTimeOptions{ExclusiveMin: i0, Max: instantOf(t, "2027-01-01T00:00:00Z")})
-	up, _ := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(4), MaxLength: new(20), FractionDigits: new(2),
+	dp, _ := datetime.NewDateFormat(datetime.DateOptions{Min: d, ExclusiveMax: date(t, "2027-01-01")})
+	dx, _ := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: d, Max: date(t, "2027-01-01")})
+	tp, _ := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(3)), Min: t0, ExclusiveMax: clock(t, "18:00:00Z")})
+	tx, _ := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ExclusiveMin: t0, Max: clock(t, "18:00:00Z")})
+	ip, _ := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(3)), Min: i0, ExclusiveMax: instantOf(t, "2027-01-01T00:00:00Z")})
+	ix, _ := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ExclusiveMin: i0, Max: instantOf(t, "2027-01-01T00:00:00Z")})
+	up, _ := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(4)), MaxLength: new(int64(20)), FractionDigits: new(int64(2)),
 		Min: s0, ExclusiveMax: span(t, "PT10H"), MultipleOf: span(t, "PT1M")})
-	ux, _ := datetime.NewDurationParser(datetime.DurationOptions{ExclusiveMin: s0, Max: span(t, "PT10H")})
-	pp, _ := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(3), MaxLength: new(10), Min: p0,
+	ux, _ := datetime.NewDurationFormat(datetime.DurationOptions{ExclusiveMin: s0, Max: span(t, "PT10H")})
+	pp, _ := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(3)), MaxLength: new(int64(10)), Min: p0,
 		ExclusiveMax: period(t, "P5Y"), MultipleOf: period(t, "P3M")})
-	px, _ := datetime.NewPeriodParser(datetime.PeriodOptions{ExclusiveMin: p0, Max: period(t, "P5Y")})
+	px, _ := datetime.NewPeriodFormat(datetime.PeriodOptions{ExclusiveMin: p0, Max: period(t, "P5Y")})
 	type call struct {
 		name  string
 		valid func(string) bool
@@ -235,25 +235,33 @@ func TestWhatAReadAllocates(t *testing.T) {
 		call func()
 		want float64
 	}{
-		{"a date", func() { sinkDate, sinkError = datetime.ParseDate("2026-05-17") }, 0},
-		{"a time", func() { sinkTime, sinkError = datetime.ParseOffsetTime("10:30:15.25+05:30") }, 0},
-		{"a period", func() { sinkPeriod, sinkError = datetime.ParsePeriod("P1Y6M") }, 0},
-		{"a duration", func() { sinkDuration, sinkError = datetime.ParseDuration("P1DT2H3M4.5S") }, 0},
-		{"a date-time of Z", func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15Z") }, 0},
-		{"a date-time of -00:00", func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15-00:00") }, 0},
-		{"a date-time of +01:00", func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15+01:00") }, 0},
-		{"a date-time of +05:30", func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15+05:30") }, 3},
-		{"a refused date", func() { sinkDate, sinkError = datetime.ParseDate("2026-02-30") }, 1},
-		{"a refused time", func() { sinkTime, sinkError = datetime.ParseOffsetTime("24:00:00Z") }, 1},
-		{"a refused date-time", func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-02-30T00:00:00Z") }, 1},
-		{"a refused duration", func() { sinkDuration, sinkError = datetime.ParseDuration("P1Y") }, 1},
-		{"a refused period", func() { sinkPeriod, sinkError = datetime.ParsePeriod("P1D") }, 1},
-		{"a refusal of the length", func() { sinkPeriod, sinkError = datetime.ParsePeriod(longText) }, 1},
+		{"a date", func() { sinkDate, sinkError = datetime.StandardDate.Parse("2026-05-17") }, 0},
+		{"a time", func() { sinkTime, sinkError = datetime.StandardTime.Parse("10:30:15.25+05:30") }, 0},
+		{"a period", func() { sinkPeriod, sinkError = datetime.StandardPeriod.Parse("P1Y6M") }, 0},
+		{"a duration", func() { sinkDuration, sinkError = datetime.StandardDuration.Parse("P1DT2H3M4.5S") }, 0},
+		{"a date-time of Z", func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15Z") }, 0},
+		{"a date-time of -00:00", func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15-00:00") }, 0},
+		{"a date-time of +01:00", func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15+01:00") }, 0},
+		{"a date-time of +05:30", func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15+05:30") }, 3},
+		{"a refused date", func() { sinkDate, sinkError = datetime.StandardDate.Parse("2026-02-30") }, 1},
+		{"a refused time", func() { sinkTime, sinkError = datetime.StandardTime.Parse("24:00:00Z") }, 1},
+		{"a refused date-time", func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-02-30T00:00:00Z") }, 1},
+		{"a refused duration", func() { sinkDuration, sinkError = datetime.StandardDuration.Parse("P1Y") }, 1},
+		{"a refused period", func() { sinkPeriod, sinkError = datetime.StandardPeriod.Parse("P1D") }, 1},
+		{"a refusal of the length", func() { sinkPeriod, sinkError = datetime.StandardPeriod.Parse(longText) }, 1},
 		{"a date marshalled", func() { sinkBytes, sinkError = sinkDate.MarshalText() }, 1},
 		{"a period marshalled", func() { sinkBytes, sinkError = sinkPeriod.MarshalText() }, 1},
-		{"a date written", func() { sinkString = sinkDate.String() }, 1},
-		{"a duration written", func() { sinkString, sinkError = datetime.DurationText(90 * time.Minute) }, 1},
-		{"a date-time written", func() { sinkString, sinkError = datetime.DateTimeText(sinkInstant) }, 1},
+		{"a date printed", func() { sinkString = sinkDate.String() }, 1},
+		{"a time marshalled", func() { sinkBytes, sinkError = sinkTime.MarshalText() }, 1},
+		{"a duration written", func() { sinkBytes, sinkError = datetime.StandardDuration.Append(room[:0], 90*time.Minute) }, 0},
+		{"a date-time written", func() { sinkBytes, sinkError = datetime.StandardDateTime.Append(room[:0], sinkInstant) }, 0},
+		{"a date written", func() { sinkBytes, sinkError = datetime.StandardDate.Append(room[:0], sinkDate) }, 0},
+		{"a time written", func() { sinkBytes, sinkError = datetime.StandardTime.Append(room[:0], sinkTime) }, 0},
+		{"a period written", func() { sinkBytes, sinkError = datetime.StandardPeriod.Append(room[:0], sinkPeriod) }, 0},
+		{"a date-time appended to nil", func() { sinkBytes, sinkError = datetime.StandardDateTime.Append(nil, sinkInstant) }, 1},
+		{"a duration appended to nil", func() { sinkBytes, sinkError = datetime.StandardDuration.Append(nil, time.Hour) }, 1},
+		{"a date-time refused", func() { sinkBytes, sinkError = datetime.StandardDateTime.Append(room[:0], farYear) }, 1},
+		{"a text written as it is", func() { sinkBytes, sinkError = datetime.StandardDuration.AppendString(room[:0], "PT1H") }, 0},
 	} {
 		if got := allocs(tc.call); got != tc.want {
 			t.Errorf("%s allocates %v times, want %v", tc.name, got, tc.want)
@@ -263,13 +271,20 @@ func TestWhatAReadAllocates(t *testing.T) {
 
 var longText = "P" + strings.Repeat("0", 100) + "1M"
 
+// room is a destination with room for any text, and farYear a time.Time of a year the form cannot
+// write.
+var (
+	room    = make([]byte, 0, 64)
+	farYear = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
+)
+
 // The UnknownOffset zone is one Location, which no read allocates.
 func TestTheBytesOfAnOddOffset(t *testing.T) {
-	got := bytesOf(300, func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15+05:30") })
+	got := bytesOf(300, func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15+05:30") })
 	if got < 1 || got > 256 {
 		t.Errorf("a date-time of +05:30 allocates %.1f bytes", got)
 	}
-	if got := bytesOf(300, func() { sinkInstant, sinkError = datetime.ParseDateTime("2026-05-17T10:30:15+01:00") }); got != 0 {
+	if got := bytesOf(300, func() { sinkInstant, sinkError = datetime.StandardDateTime.Parse("2026-05-17T10:30:15+01:00") }); got != 0 {
 		t.Errorf("a date-time of +01:00 allocates %.1f bytes", got)
 	}
 }

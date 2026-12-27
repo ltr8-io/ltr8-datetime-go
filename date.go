@@ -35,15 +35,23 @@ type Date struct {
 // proleptic Gregorian one, whose year 0 is a leap year. Fields that make no date are refused with a
 // [*RangeError] that names the first of them.
 func NewDate(year int64, month, day int) (Date, error) {
-	switch {
-	case year < minYear || year > maxYear:
-		return Date{}, &RangeError{Field: FieldYear}
-	case month < 1 || month > 12:
-		return Date{}, &RangeError{Field: FieldMonth}
-	case day < 1 || day > daysIn(year, month):
-		return Date{}, &RangeError{Field: FieldDay}
+	if err := dateFieldsFault(year, month, day); err != nil {
+		return Date{}, err
 	}
 	return Date{year: year, month: uint8(month - 1), day: uint8(day - 1)}, nil
+}
+
+// dateFieldsFault is the first field of a date that is outside what it can be, or none.
+func dateFieldsFault(year int64, month, day int) error {
+	switch {
+	case year < minYear || year > maxYear:
+		return &RangeError{Field: FieldYear}
+	case month < 1 || month > 12:
+		return &RangeError{Field: FieldMonth}
+	case day < 1 || day > daysIn(year, month):
+		return &RangeError{Field: FieldDay}
+	}
+	return nil
 }
 
 // DateOf is the date of a time.Time in its own offset, which is not the date at UTC. It is the
@@ -139,24 +147,14 @@ func (d Date) inByOffsets(location *time.Location) time.Time {
 	return time.Unix(unix, 0).In(location)
 }
 
-// Text is the date as RFC 3339 section 5.6 writes a full-date, YYYY-MM-DD. A year outside 0000 to
-// 9999 has no text, and is refused with a [*TextError] of [TextReasonYear].
-func (d Date) Text() (string, error) {
-	if d.year < 0 || d.year > 9999 {
-		return "", &TextError{Reason: TextReasonYear}
-	}
-	var buf [10]byte
-	return string(appendDate(buf[:0], int(d.year), d.Month(), d.Day())), nil
-}
-
-// String is the text of the date where it has one. Another is the year with a sign and at least
-// four digits, as ISO 8601's expanded form writes it, which is no RFC 3339 text: "-0005-01-01" and
-// "+10000-01-01".
+// String is the text of the date where it has one, as [StandardDate] writes it. Another is the year
+// with a sign and at least four digits, as ISO 8601's expanded form writes it, which is no RFC 3339
+// text: "-0005-01-01" and "+10000-01-01".
 func (d Date) String() string {
-	if s, err := d.Text(); err == nil {
-		return s
-	}
 	var buf [40]byte
+	if 0 <= d.year && d.year <= 9999 {
+		return string(appendDate(buf[:0], int(d.year), d.Month(), d.Day()))
+	}
 	b := buf[:0]
 	year := d.year
 	if year < 0 {
@@ -183,48 +181,19 @@ func magnitude64(v int64) uint64 {
 	return uint64(v)
 }
 
-// MarshalText writes the date as [Date.Text] does, so that encoding/json writes a Date as a
-// string. A year outside 0000 to 9999 is refused with a [*TextError].
-func (d Date) MarshalText() ([]byte, error) {
-	if d.year < 0 || d.year > 9999 {
-		return nil, &TextError{Reason: TextReasonYear}
-	}
-	return appendDate(make([]byte, 0, 10), int(d.year), d.Month(), d.Day()), nil
-}
+// MarshalText writes the date as [StandardDate] does, so that encoding/json writes a Date as a
+// string. A year outside 0000 to 9999 is refused with a [*TextError] of [TextReasonYear].
+func (d Date) MarshalText() ([]byte, error) { return StandardDate.Append(nil, d) }
 
-// UnmarshalText reads a date as [ParseDate] does. It judges the octets where they are, and never
+// UnmarshalText reads a date as [StandardDate] does. It judges the octets where they are, and never
 // copies them. A refusal leaves the Date as it was. encoding/json hands it the text after it has
 // replaced a lone surrogate or an octet that is no UTF-8 with U+FFFD, which is refused as any
 // character beyond ASCII is.
 func (d *Date) UnmarshalText(octets []byte) error {
-	v, err := parseDate(octets)
+	v, err := StandardDate.ParseBytes(octets, 0, len(octets))
 	if err != nil {
 		return err
 	}
 	*d = v
 	return nil
-}
-
-func parseDate[T text](s T) (Date, error) {
-	f, reason, index := scanFields(s, kindDate)
-	if reason != "" {
-		return Date{}, refuse(reason, index, whatDate, false)
-	}
-	return Date{year: int64(f.year), month: uint8(f.month - 1), day: uint8(f.day - 1)}, nil
-}
-
-// ParseDate reads a date as RFC 3339 section 5.6 writes a full-date: four digits, "-", two digits,
-// "-", two digits, with the day that the month has in the proleptic Gregorian calendar, whose year
-// 0000 is a leap year. A refusal is a [*SyntaxError] and the Date beside it is the zero one.
-//
-// The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
-// them. A character beyond ASCII is refused where it stands. No more than 10 octets are read,
-// whatever the length of the text.
-func ParseDate(text string) (Date, error) { return parseDate(text) }
-
-// ValidDate reports whether [ParseDate] reads text. It allocates nothing, for a text that is
-// refused as for one that is read.
-func ValidDate(text string) bool {
-	_, reason, _ := scanFields(text, kindDate)
-	return reason == ""
 }

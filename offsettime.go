@@ -31,22 +31,30 @@ type OffsetTime struct {
 // be 0; it is the caller's to say for an offset of 0, and no default is chosen. A field that is
 // outside what it can be is refused with a [*RangeError] that names the first of them.
 func NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) (OffsetTime, error) {
-	switch {
-	case hour < 0 || hour > 23:
-		return OffsetTime{}, &RangeError{Field: FieldHour}
-	case minute < 0 || minute > 59:
-		return OffsetTime{}, &RangeError{Field: FieldMinute}
-	case second < 0 || second > 59:
-		return OffsetTime{}, &RangeError{Field: FieldSecond}
-	case nanosecond < 0 || nanosecond > 999_999_999:
-		return OffsetTime{}, &RangeError{Field: FieldNanosecond}
-	case offsetMinutes < -1439 || offsetMinutes > 1439:
-		return OffsetTime{}, &RangeError{Field: FieldOffsetMinutes}
-	case unknownOffset && offsetMinutes != 0:
-		return OffsetTime{}, &RangeError{Field: FieldUnknownOffset}
+	if err := timeFieldsFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset); err != nil {
+		return OffsetTime{}, err
 	}
 	return OffsetTime{hour: uint8(hour), minute: uint8(minute), second: uint8(second),
 		nanosecond: uint32(nanosecond), offset: int16(offsetMinutes), unknown: unknownOffset}, nil
+}
+
+// timeFieldsFault is the first field of a time that is outside what it can be, or none.
+func timeFieldsFault(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) error {
+	switch {
+	case hour < 0 || hour > 23:
+		return &RangeError{Field: FieldHour}
+	case minute < 0 || minute > 59:
+		return &RangeError{Field: FieldMinute}
+	case second < 0 || second > 59:
+		return &RangeError{Field: FieldSecond}
+	case nanosecond < 0 || nanosecond > 999_999_999:
+		return &RangeError{Field: FieldNanosecond}
+	case offsetMinutes < -1439 || offsetMinutes > 1439:
+		return &RangeError{Field: FieldOffsetMinutes}
+	case unknownOffset && offsetMinutes != 0:
+		return &RangeError{Field: FieldUnknownOffset}
+	}
+	return nil
 }
 
 // Hour is the hour, 0 to 23.
@@ -95,35 +103,30 @@ func (t OffsetTime) Compare(other OffsetTime) int {
 	return 0
 }
 
-// String is the time as RFC 3339 section 5.6 writes a full-time, under the default [ZReading]: the
+// String is the time as [StandardTime] writes it, under the default [ZReading]: the
 // fraction has the fewest digits that state it and none for zero, the unknown offset is "Z", a
-// known zero is "+00:00", and every other offset is written as it was.
-func (t OffsetTime) String() string { return t.TextAs(ZReadingRFC9557) }
-
-// TextAs is the time as [OffsetTime.String] writes it, with the offset of zero written as the
-// reading says: under [ZReadingRFC3339] a known zero is "Z" and the unknown offset "-00:00". Pass
-// the reading that the time was read under, so that its text says what it said. A reading that is
-// neither is written as the default.
-func (t OffsetTime) TextAs(z ZReading) string {
+// known zero is "+00:00", and every other offset is written as it was. Every OffsetTime has a text.
+// A format of [ZReadingRFC3339] writes the offset of zero the other way.
+func (t OffsetTime) String() string {
 	var buf [24]byte
-	return string(appendTime(buf[:0], int(t.hour), int(t.minute), int(t.second), int(t.nanosecond),
-		int(t.offset), t.unknown, z))
+	return string(t.appendTo(buf[:0], ZReadingRFC9557))
 }
 
-// MarshalText writes the time as [OffsetTime.String] does, so that encoding/json writes an
+func (t OffsetTime) appendTo(b []byte, z ZReading) []byte {
+	return appendTime(b, int(t.hour), int(t.minute), int(t.second), int(t.nanosecond), int(t.offset),
+		t.unknown, z)
+}
+
+// MarshalText writes the time as [StandardTime] does, so that encoding/json writes an
 // OffsetTime as a string. Every OffsetTime has a text, the zero one among them.
-func (t OffsetTime) MarshalText() ([]byte, error) {
-	var buf [24]byte
-	return append([]byte(nil), appendTime(buf[:0], int(t.hour), int(t.minute), int(t.second),
-		int(t.nanosecond), int(t.offset), t.unknown, ZReadingRFC9557)...), nil
-}
+func (t OffsetTime) MarshalText() ([]byte, error) { return StandardTime.Append(nil, t) }
 
-// UnmarshalText reads a time as [ParseOffsetTime] does, under the default [ZReading]. It judges the
-// octets where they are, and never copies them. A refusal leaves the OffsetTime as it was.
+// UnmarshalText reads a time as [StandardTime] does, under the default [ZReading]. It judges
+// the octets where they are, and never copies them. A refusal leaves the OffsetTime as it was.
 // encoding/json hands it the text after it has replaced a lone surrogate or an octet that is no
 // UTF-8 with U+FFFD, which is refused as any character beyond ASCII is.
 func (t *OffsetTime) UnmarshalText(octets []byte) error {
-	v, err := parseOffsetTime(octets, ZReadingRFC9557)
+	v, err := StandardTime.ParseBytes(octets, 0, len(octets))
 	if err != nil {
 		return err
 	}
@@ -134,36 +137,4 @@ func (t *OffsetTime) UnmarshalText(octets []byte) error {
 func offsetTimeOf(f fields, z ZReading) OffsetTime {
 	return OffsetTime{hour: uint8(f.hour), minute: uint8(f.minute), second: uint8(f.second),
 		nanosecond: uint32(f.nanosecond), offset: int16(f.offset), unknown: f.unknownUnder(z)}
-}
-
-func parseOffsetTime[T text](s T, z ZReading) (OffsetTime, error) {
-	f, reason, index := scanFields(s, kindTime)
-	if reason != "" {
-		return OffsetTime{}, refuse(reason, index, whatTime, false)
-	}
-	return offsetTimeOf(f, z), nil
-}
-
-// ParseOffsetTime reads a time as RFC 3339 section 5.6 writes a full-time: hour, minute and second
-// in two digits each, ":" between them, a "." and one or more digits for a fraction, and an offset:
-// "Z" or "z", or "+" or "-" and an hour and a minute in two digits each, with a ":". The offset
-// reaches 23:59. It reads under the default [ZReading]: "Z", "z" and "-00:00" are the unknown
-// offset and "+00:00" a known 0. [OffsetTimeParser] takes the other. A fraction has at most nine
-// digits, and a leap second, 60, is refused: both are admitted by the RFC and refused by the
-// library. A refusal is a [*SyntaxError], or a [*LimitError] for a fraction of ten digits or more,
-// and the OffsetTime beside it is the zero one, which is a time and not the sign of an error.
-//
-// The text is read as the octets that it holds, whether or not they are UTF-8, and an index counts
-// them. A character beyond ASCII is refused where it stands. A text is read as far as its first
-// fault, and no fault is further than the end of the digits of a fraction: a text of 24 octets or
-// fewer costs that, and a fraction of many digits costs a step for each.
-func ParseOffsetTime(text string) (OffsetTime, error) {
-	return parseOffsetTime(text, ZReadingRFC9557)
-}
-
-// ValidOffsetTime reports whether [ParseOffsetTime] reads text. It allocates nothing, for a text
-// that is refused as for one that is read.
-func ValidOffsetTime(text string) bool {
-	_, reason, _ := scanFields(text, kindTime)
-	return reason == ""
 }

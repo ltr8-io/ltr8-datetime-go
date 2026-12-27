@@ -2,10 +2,6 @@ package datetime
 
 import "math"
 
-// text is what a scan reads: a string, or the bytes that UnmarshalText is given, which are scanned
-// where they are and never copied.
-type text interface{ ~string | ~[]byte }
-
 // fields are the numbers of a date, a time or a date-time that a scan found.
 type fields struct {
 	year       int // 0000 to 9999

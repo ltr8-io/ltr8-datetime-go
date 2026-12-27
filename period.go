@@ -29,66 +29,30 @@ func (p Period) Compare(other Period) int {
 	return 0
 }
 
-// String is the period as XML Schema 1.1 Part 2 Appendix E.2's duYearMonthCanonicalFragmentMap
-// writes it, in years and months: the years carry every twelve months, a component that is zero
-// is left out, and zero is P0M.
+// String is the period as [StandardPeriod] writes it, as XML Schema 1.1 Part 2 Appendix E.2's
+// duYearMonthCanonicalFragmentMap writes it, in years and months: the years carry every twelve
+// months, a component that is zero is left out, and zero is P0M.
 func (p Period) String() string {
 	var buf [24]byte
 	return string(appendPeriod(buf[:0], p.months))
 }
 
-// MarshalText writes the period as [Period.String] does, so that encoding/json writes a Period as
+// MarshalText writes the period as [StandardPeriod] does, so that encoding/json writes a Period as
 // a string. Every Period has a text, the zero one among them.
-func (p Period) MarshalText() ([]byte, error) {
-	var buf [24]byte
-	return append([]byte(nil), appendPeriod(buf[:0], p.months)...), nil
-}
+func (p Period) MarshalText() ([]byte, error) { return StandardPeriod.Append(nil, p) }
 
-// UnmarshalText reads a period as [ParsePeriod] does, to its default length of 64 code points,
+// UnmarshalText reads a period as [StandardPeriod] does, to its default length of 64 code points,
 // which is judged before any octet is read where the length in bytes settles it. A refusal leaves
 // the Period as it was. encoding/json hands it the text after it has replaced a lone surrogate or
 // an octet that is no UTF-8 with U+FFFD, which is refused as any character beyond ASCII is. No
 // period that [Period.MarshalText] writes is longer than 14 octets, "-P178956970Y8M", so every one
-// is read again. A longer text, which a parser reads to 512 code points, is a text of leading
+// is read again. A longer text, which a format reads to 512 code points, is a text of leading
 // zeros, and a field that may hold one is a string.
 func (p *Period) UnmarshalText(octets []byte) error {
-	v, err := parsePeriod(octets, PeriodParser{})
+	v, err := StandardPeriod.ParseBytes(octets, 0, len(octets))
 	if err != nil {
 		return err
 	}
 	*p = v
 	return nil
 }
-
-func parsePeriod[T text](s T, p PeriodParser) (Period, error) {
-	if refusal := lengthRefusal(p.least, p.most, s); refusal != nil {
-		return Period{}, refusal
-	}
-	months, reason, index := scanPeriod(s)
-	if reason != "" {
-		return Period{}, refuse(reason, index, whatPeriod, len(s) > 0 && s[0] == '-')
-	}
-	v := Period{months: int32(months)}
-	if c, bad := p.violation(v); bad {
-		return Period{}, &ConstraintError{Constraint: c, Bound: -1}
-	}
-	return v, nil
-}
-
-// ParsePeriod reads a period as XML Schema 1.1 Part 2 section 3.4.26 writes a yearMonthDuration:
-// an optional "-", "P", then digits and "Y", digits and "M", or both in that order. Days, weeks and
-// a time part, which are an exact length or a calendar's, are refused: [ParseDuration] reads
-// those. The sign is XML Schema's.
-//
-// A period of more than 2147483647 months, or of less than -2147483648, is refused. A text of more
-// than 64 code points is refused for its length, before any octet of it is read where its length
-// in bytes settles it: a period of more digits than that is led by zeros. [NewPeriodParser] raises
-// the limit to 512.
-//
-// A refusal is a [*SyntaxError], a [*LimitError] for months past 2^31 - 1 either side of zero, or a
-// [*ConstraintError], and the Period beside it is the zero one.
-func ParsePeriod(text string) (Period, error) { return PeriodParser{}.Parse(text) }
-
-// ValidPeriod reports whether [ParsePeriod] reads text. It allocates nothing, for a text that is
-// refused as for one that is read.
-func ValidPeriod(text string) bool { return PeriodParser{}.Valid(text) }

@@ -63,7 +63,7 @@ func TestTheZeroValues(t *testing.T) {
 	if want, _ := datetime.NewOffsetTime(0, 0, 0, 0, 0, false); o != want {
 		t.Error("the zero OffsetTime is not 00:00:00Z")
 	}
-	if got, err := d.Text(); got != "0000-01-01" || err != nil {
+	if got, err := dateText(d); got != "0000-01-01" || err != nil {
 		t.Errorf("%q, %v", got, err)
 	}
 }
@@ -106,21 +106,21 @@ func TestNewOffsetTime(t *testing.T) {
 // are equal have one hash, which a map shows.
 func TestValuesAreImmutableAndHashAlike(t *testing.T) {
 	a, _ := datetime.NewDate(2026, 5, 17)
-	b, _ := datetime.ParseDate("2026-05-17")
+	b, _ := datetime.StandardDate.Parse("2026-05-17")
 	m := map[datetime.Date]int{a: 1}
 	m[b]++
 	if len(m) != 1 || m[a] != 2 || a != b {
 		t.Errorf("%v", m)
 	}
-	x, _ := datetime.ParseOffsetTime("10:00:00+05:30")
+	x, _ := datetime.StandardTime.Parse("10:00:00+05:30")
 	y, _ := datetime.NewOffsetTime(10, 0, 0, 0, 330, false)
 	n := map[datetime.OffsetTime]int{x: 1}
 	n[y]++
 	if len(n) != 1 || x != y {
 		t.Errorf("%v", n)
 	}
-	p, _ := datetime.ParsePeriod("P1Y")
-	q, _ := datetime.ParsePeriod("P12M")
+	p, _ := datetime.StandardPeriod.Parse("P1Y")
+	q, _ := datetime.StandardPeriod.Parse("P12M")
 	r := map[datetime.Period]int{p: 1}
 	r[q]++
 	if len(r) != 1 || p != q || p != datetime.NewPeriod(12) {
@@ -138,7 +138,7 @@ func TestValuesAreImmutableAndHashAlike(t *testing.T) {
 // The order of two dates, and of two times by their time of day at UTC: two that differ as written
 // and are level, and the day that an offset carries a time into.
 func TestOrder(t *testing.T) {
-	date := func(s string) datetime.Date { d, err := datetime.ParseDate(s); must(t, err); return d }
+	date := func(s string) datetime.Date { d, err := datetime.StandardDate.Parse(s); must(t, err); return d }
 	for _, tc := range []struct {
 		a, b string
 		want int
@@ -156,7 +156,11 @@ func TestOrder(t *testing.T) {
 	if lo.Compare(hi) != -1 || hi.Compare(lo) != 1 || lo.Compare(lo) != 0 {
 		t.Error("the order of the first and the last date")
 	}
-	clock := func(s string) datetime.OffsetTime { o, err := datetime.ParseOffsetTime(s); must(t, err); return o }
+	clock := func(s string) datetime.OffsetTime {
+		o, err := datetime.StandardTime.Parse(s)
+		must(t, err)
+		return o
+	}
 	for _, tc := range []struct {
 		a, b string
 		want int
@@ -206,9 +210,9 @@ func must(t *testing.T, err error) {
 // Two date-times further apart than 64 bits of nanoseconds are ordered by the host's Compare, which
 // answers by the instant, and not by Sub or UnixNano, which saturate and wrap.
 func TestTwoDateTimesFurtherApartThan64BitsOfNanoseconds(t *testing.T) {
-	first, err := datetime.ParseDateTime("0000-01-01T00:00:00Z")
+	first, err := datetime.StandardDateTime.Parse("0000-01-01T00:00:00Z")
 	must(t, err)
-	last, err := datetime.ParseDateTime("9999-12-31T23:59:59.999999999Z")
+	last, err := datetime.StandardDateTime.Parse("9999-12-31T23:59:59.999999999Z")
 	must(t, err)
 	if first.Compare(last) != -1 || last.Compare(first) != 1 || !first.Before(last) || !last.After(first) {
 		t.Error("the order of the first and the last date-time")
@@ -221,11 +225,11 @@ func TestTwoDateTimesFurtherApartThan64BitsOfNanoseconds(t *testing.T) {
 	if first.Sub(last) != math.MinInt64 {
 		t.Error("Sub of -10,000 years does not stop")
 	}
-	later, _ := datetime.ParseDateTime("2263-01-01T00:00:00Z")
+	later, _ := datetime.StandardDateTime.Parse("2263-01-01T00:00:00Z")
 	if later.UnixNano() > 0 {
 		t.Errorf("UnixNano of 2263 is %d, which the README says is wrong outside 1678 to 2262", later.UnixNano())
 	}
-	earlier, _ := datetime.ParseDateTime("1677-01-01T00:00:00Z")
+	earlier, _ := datetime.StandardDateTime.Parse("1677-01-01T00:00:00Z")
 	if earlier.UnixNano() < 0 {
 		t.Errorf("UnixNano of 1677 is %d, which the README says is wrong", earlier.UnixNano())
 	}
@@ -387,7 +391,7 @@ func TestString(t *testing.T) {
 		if d.String() != tc.want {
 			t.Errorf("%q, want %q", d.String(), tc.want)
 		}
-		text, err := d.Text()
+		text, err := dateText(d)
 		if 0 <= tc.year && tc.year <= 9999 {
 			if err != nil || text != tc.want {
 				t.Errorf("Text %q, %v", text, err)

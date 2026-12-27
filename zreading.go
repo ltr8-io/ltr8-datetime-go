@@ -7,8 +7,8 @@ import "fmt"
 // that is known in UTC and whose local offset is not known, and that "Z" and "+00:00" imply that
 // UTC is the preferred reference. RFC 9557 section 2.2 revises it: "Z" says that UTC is known and
 // the local offset is not, and "+00:00" alone says that UTC is the preferred reference. The two
-// texts read "Z" differently, so the reading is an option of the parsers and of the writers
-// ([OffsetTimeOptions], [DateTimeOptions], [OffsetTime.TextAs], [DateTimeTextAs]). The zero value
+// texts read "Z" differently, so the reading is an option of the formats of a time and of a
+// date-time ([OffsetTimeOptions], [DateTimeOptions]), which read and write by it. The zero value
 // is [ZReadingRFC9557], the default.
 //
 // The instant of a value, every order and every bound are the same under both readings, and no
@@ -39,7 +39,7 @@ func (z ZReading) String() string {
 // valid reports whether z is one of the two readings.
 func (z ZReading) valid() bool { return z == ZReadingRFC9557 || z == ZReadingRFC3339 }
 
-// checkZReading refuses a value that is neither reading, as the options of a parser are refused.
+// checkZReading refuses a value that is neither reading, as the options of a format are refused.
 func checkZReading(z ZReading) error {
 	if !z.valid() {
 		return fmt.Errorf("datetime: ZReading is %d, neither ZReadingRFC9557 nor ZReadingRFC3339", uint8(z))

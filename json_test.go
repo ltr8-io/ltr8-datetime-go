@@ -177,7 +177,7 @@ func TestUnmarshalTextRefusalsLeaveTheReceiver(t *testing.T) {
 // written and refused when it is read as text: its field is a string.
 func TestUnmarshalTextReadsToTheDefault(t *testing.T) {
 	long := "P" + strings.Repeat("0", 70) + "1M" // 74 octets.
-	parser, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(512)})
+	parser, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(512))})
 	must(t, err)
 	p, err := parser.Parse(long)
 	must(t, err)
@@ -313,7 +313,7 @@ func TestNoPeriodIsWrittenLongerThanItIsRead(t *testing.T) {
 	if text, _ := datetime.NewPeriod(math.MinInt32).MarshalText(); string(text) != "-P178956970Y8M" || longest != 14 {
 		t.Errorf("the longest is %q, %d octets", text, longest)
 	}
-	_, err := datetime.ParsePeriod("P")
+	_, err := datetime.StandardPeriod.Parse("P")
 	if refusal, ok := err.(*datetime.SyntaxError); !ok || refusal.Reason != datetime.ReasonEmpty || refusal.Index != 1 {
 		t.Errorf("P alone: %v", err)
 	}

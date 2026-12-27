@@ -38,52 +38,52 @@ func FuzzRead(f *testing.F) {
 			}
 		}
 		// What is written is read again.
-		if d, err := datetime.ParseDate(text); err == nil {
-			if again, err := datetime.ParseDate(d.String()); err != nil || again != d {
+		if d, err := datetime.StandardDate.Parse(text); err == nil {
+			if again, err := datetime.StandardDate.Parse(d.String()); err != nil || again != d {
 				t.Fatalf("%q: %v, %v", text, again, err)
 			}
 		}
-		if o, err := datetime.ParseOffsetTime(text); err == nil {
-			if again, err := datetime.ParseOffsetTime(o.String()); err != nil || again != o {
+		if o, err := datetime.StandardTime.Parse(text); err == nil {
+			if again, err := datetime.StandardTime.Parse(o.String()); err != nil || again != o {
 				t.Fatalf("%q: %v, %v", text, again, err)
 			}
 		}
-		if v, err := datetime.ParseDateTime(text); err == nil {
-			written, err := datetime.DateTimeText(v)
+		if v, err := datetime.StandardDateTime.Parse(text); err == nil {
+			written, err := dateTimeText(v)
 			if err != nil {
 				t.Fatalf("%q: %v", text, err)
 			}
-			again, err := datetime.ParseDateTime(written)
+			again, err := datetime.StandardDateTime.Parse(written)
 			if err != nil || !again.Equal(v) || again.Location() == datetime.UnknownOffset() != (v.Location() == datetime.UnknownOffset()) {
 				t.Fatalf("%q: %v, %v", text, again, err)
 			}
 		}
-		if d, err := datetime.ParseDuration(text); err == nil {
-			written, err := datetime.DurationText(d)
+		if d, err := datetime.StandardDuration.Parse(text); err == nil {
+			written, err := durationText(d)
 			if err != nil {
 				t.Fatalf("%q: %v", text, err)
 			}
-			if again, err := datetime.ParseDuration(written); err != nil || again != d {
+			if again, err := datetime.StandardDuration.Parse(written); err != nil || again != d {
 				t.Fatalf("%q: %v, %v", text, again, err)
 			}
 		}
-		if p, err := datetime.ParsePeriod(text); err == nil {
-			if again, err := datetime.ParsePeriod(p.String()); err != nil || again != p {
+		if p, err := datetime.StandardPeriod.Parse(text); err == nil {
+			if again, err := datetime.StandardPeriod.Parse(p.String()); err != nil || again != p {
 				t.Fatalf("%q: %v, %v", text, again, err)
 			}
 		}
 		// A parser of options for the spans: the length, judged first.
-		var lo, hi *int
-		low, high := 0, 64
+		var lo, hi *int64
+		low, high := int64(0), int64(64)
 		if set&1 != 0 {
-			low = int(min)
+			low = int64(min)
 			lo = &low
 		}
 		if set&2 != 0 {
-			high = int(max)
+			high = int64(max)
 			hi = &high
 		}
-		du, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: lo, MaxLength: hi})
+		du, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: lo, MaxLength: hi})
 		if makes := high >= 1 && high <= 512 && low >= 0 && low <= high; (err == nil) != makes {
 			t.Fatalf("min %d, max %d: %v", low, high, err)
 		}
@@ -92,11 +92,11 @@ func FuzzRead(f *testing.F) {
 		}
 		_, got := du.Parse(text)
 		switch {
-		case codePointsOf(text) < low:
+		case int64(codePointsOf(text)) < low:
 			if c, ok := got.(*datetime.ConstraintError); !ok || c.Constraint != datetime.ConstraintMinLength {
 				t.Fatalf("%q: %v", text, got)
 			}
-		case codePointsOf(text) > high:
+		case int64(codePointsOf(text)) > high:
 			if c, ok := got.(*datetime.ConstraintError); !ok || c.Constraint != datetime.ConstraintMaxLength {
 				t.Fatalf("%q: %v", text, got)
 			}
@@ -111,15 +111,15 @@ func readError(format, text string) (any, error) {
 	var err error
 	switch format {
 	case "date":
-		_, err = datetime.ParseDate(text)
+		_, err = datetime.StandardDate.Parse(text)
 	case "time":
-		_, err = datetime.ParseOffsetTime(text)
+		_, err = datetime.StandardTime.Parse(text)
 	case "date-time":
-		_, err = datetime.ParseDateTime(text)
+		_, err = datetime.StandardDateTime.Parse(text)
 	case "duration":
-		_, err = datetime.ParseDuration(text)
+		_, err = datetime.StandardDuration.Parse(text)
 	default:
-		_, err = datetime.ParsePeriod(text)
+		_, err = datetime.StandardPeriod.Parse(text)
 	}
 	return nil, err
 }

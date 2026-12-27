@@ -3,6 +3,72 @@
 What each version of `ltr8.io/datetime` changed. Its `MAJOR.MINOR` is the project's, the same in
 every port; its patch is this port's own.
 
+## Unreleased
+
+The functions and the parsers become formats, one for each form, which read and write a value under
+one set of options, for ltr8-io/ltr8-io-standards#99. The suite's pin moves to ltr8-io/ltr8-datetime
+at `53db188`, which adds a count of seconds; this port has no format of one yet, and declares that
+it lacks the capability `epoch_seconds`. Against 1.0.0 it removes released names; each break is
+listed here.
+
+What a caller of 1.0.0 loses:
+
+- `ParseDate`, `ValidDate`, `ParseOffsetTime`, `ValidOffsetTime`, `ParseDateTime`,
+  `ValidDateTime`, `ParseDuration`, `ValidDuration`, `ParsePeriod` and `ValidPeriod`.
+- `NewDateParser`, `NewOffsetTimeParser`, `NewDateTimeParser`, `NewDurationParser` and
+  `NewPeriodParser`, and `DateParser`, `OffsetTimeParser`, `DateTimeParser`, `DurationParser` and
+  `PeriodParser` with their `Parse`, `Valid` and `Violation`.
+- `Date.Text`, `OffsetTime.TextAs`, `DateTimeText`, `DateTimeTextAs` and `DurationText`.
+
+What it gains:
+
+- `DateFormat`, `TimeFormat`, `DateTimeFormat`, `DurationFormat` and `PeriodFormat`, each
+used as a pointer: an immutable value that reads a text to the value and writes the value, made by
+`NewDateFormat` and its like from the options of 1.0.0's names, which gain `ReadRefusal` and
+`WriteRefusal`. Each is named for the hub's name of what it reads: the time's is `TimeFormat`, made
+by `NewTimeFormat` from `OffsetTimeOptions`, and answers an `OffsetTime`. `StandardDate`,
+`StandardTime`, `StandardDateTime`, `StandardDuration` and `StandardPeriod` are the formats of no
+option. A method of each option's name answers what holds in a format, the defaults among it. The
+zero format panics where it is used, and `==` of two does not compile.
+- The reads of each, of a `string`, a range of one and a range of a `[]byte`: `Parse`,
+  `ParseRange` and `ParseBytes`; `TryParse` and its two, which answer `false` and make no error
+  where the read refuses; `ParseString` and its two, which answer the text as given, judged as
+  `Parse` judges it, and `TryParseString` and its two; and `Valid`, `ValidRange` and `ValidBytes`.
+  A duration's format reads its count, `ParseNanoseconds`, and a period's its months,
+  `ParseMonths`, each in the same six forms. An index of a range counts from the start of the text
+  given. A read of octets judges them where they are.
+- `ParseDateValue`, `ParseTimeValue`, `ParseDateTimeValue`, `ParseDurationValue` and
+  `ParsePeriodValue`, each with its `Range` and `Bytes` and a `TryParse` of each: a read that hands
+  the fields of the value to a function of the caller's, called once the text is judged.
+- The writes of each, which append to a `[]byte`: `Append` of the value; `AppendFields` of a date's,
+  a time's or a date-time's fields, `AppendNanoseconds` of a duration's count and `AppendMonths` of
+  a period's; and `AppendString` of a text as it is; with `Writable`, `WritableFields`,
+  `WritableNanoseconds`, `WritableMonths` and `WritableString`. A value that a format reads it
+  writes, and one that its read would refuse its write refuses alike, for the same constraint; a
+  length bound is the one exception. Fields that make no value are refused with a `*RangeError`. A
+  refused write answers the destination as it was.
+- `DateReadRefusal`, `DateWriteRefusal` and their like for each format, interfaces whose methods
+  make the error a refused read or write returns, each handed the format: a read's the very string
+  the read was given and its range, and a write's the text and never the value, a write's `Length`
+  no text, and `Unwritable` nothing of the value. A nil one is the library's errors. A refusal that
+  answers a nil error panics.
+
+What it must change:
+
+- Each removed call becomes a call on a format, and the README's table, From 1.0.0, gives the one
+  for each. `new(64)` of an option becomes `new(int64(64))`: `MinLength`, `MaxLength` and
+  `FractionDigits` are each an `*int64`, and were an `*int`. The format beside an error of
+  `NewDateFormat` and its like is nil, where the parser beside one was the zero one.
+- `ConstraintError.Bound` is an `int64`, and was an `int`.
+- A format's write of a duration or a period is held to the format's `MinLength` and `MaxLength`,
+  as its read is, and its write of any value to the format's bounds, `FractionDigits` and
+  `MultipleOf`: a write refuses for the option what a read would refuse.
+- Two formats of the same reading are two values, where two parsers of the same reading were `==`.
+
+No answer of a read changed: every text of the five formats is read or refused as 1.0.0 read or
+refused it, for the same reason at the same index, and every value written by a standard format is
+written as 1.0.0 wrote it, or refused for the same reason.
+
 ## 1.0.0 - 2026-12-17
 
 The first release. It implements the project's contract at its first version, and passes the

@@ -65,17 +65,17 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		n          int
-		min, max   *int
+		min, max   *int64
 		plain      bool // The functions and the zero parser answer alike.
 		constraint datetime.Constraint
 	}{
 		{"past the default", 257, nil, nil, true, datetime.ConstraintMaxLength},
 		{"far past the default", 1 << 24, nil, nil, true, datetime.ConstraintMaxLength},
-		{"past a maximum", 33, nil, new(8), false, datetime.ConstraintMaxLength},
-		{"past the upper bound", 2049, nil, new(512), false, datetime.ConstraintMaxLength},
-		{"past the default, a least set", 257, new(8), nil, false, datetime.ConstraintMaxLength},
-		{"below a least", 7, new(8), new(64), false, datetime.ConstraintMinLength},
-		{"below a least, of one", 1, new(2), nil, false, datetime.ConstraintMinLength},
+		{"past a maximum", 33, nil, new(int64(8)), false, datetime.ConstraintMaxLength},
+		{"past the upper bound", 2049, nil, new(int64(512)), false, datetime.ConstraintMaxLength},
+		{"past the default, a least set", 257, new(int64(8)), nil, false, datetime.ConstraintMaxLength},
+		{"below a least", 7, new(int64(8)), new(int64(64)), false, datetime.ConstraintMinLength},
+		{"below a least, of one", 1, new(int64(2)), nil, false, datetime.ConstraintMinLength},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// A fault is a panic of the goroutine that sets it so, and a subtest has a goroutine of
@@ -83,9 +83,9 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 			debug.SetPanicOnFault(true)
 			t.Cleanup(func() { debug.SetPanicOnFault(false) })
 			text := guardedText(t, "", tc.n)
-			du, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: tc.min, MaxLength: tc.max})
+			du, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: tc.min, MaxLength: tc.max})
 			must(t, err)
-			pe, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: tc.min, MaxLength: tc.max})
+			pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: tc.min, MaxLength: tc.max})
 			must(t, err)
 			type entry struct {
 				name  string
@@ -98,12 +98,12 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 			}
 			if tc.plain {
 				entries = append(entries,
-					entry{"ParseDuration", func(s string) error { _, err := datetime.ParseDuration(s); return err }, datetime.ValidDuration},
-					entry{"ParsePeriod", func(s string) error { _, err := datetime.ParsePeriod(s); return err }, datetime.ValidPeriod},
-					entry{"the zero DurationParser", func(s string) error { _, err := datetime.DurationParser{}.Parse(s); return err },
-						datetime.DurationParser{}.Valid},
-					entry{"the zero PeriodParser", func(s string) error { _, err := datetime.PeriodParser{}.Parse(s); return err },
-						datetime.PeriodParser{}.Valid},
+					entry{"ParseDuration", func(s string) error { _, err := datetime.StandardDuration.Parse(s); return err }, datetime.StandardDuration.Valid},
+					entry{"ParsePeriod", func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err }, datetime.StandardPeriod.Valid},
+					entry{"the zero DurationParser", func(s string) error { _, err := datetime.StandardDuration.Parse(s); return err },
+						datetime.StandardDuration.Valid},
+					entry{"the zero PeriodParser", func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err },
+						datetime.StandardPeriod.Valid},
 					entry{"UnmarshalText of a Period", func(s string) error {
 						var p datetime.Period
 						return p.UnmarshalText(unsafe.Slice(unsafe.StringData(s), len(s)))
@@ -142,24 +142,24 @@ func TestAFaultIsReadAtItsOwnIndexAlone(t *testing.T) {
 		read   func(string) error
 		valid  func(string) bool
 	}{
-		{"a date, a letter", "2026-01-0x", long, datetime.ReasonDigit, 9, parseDate, datetime.ValidDate},
-		{"a date, a month past 12", "2026-13-01", 10, datetime.ReasonMonth, 5, parseDate, datetime.ValidDate},
-		{"a date, a day the month has not", "2026-02-30", 10, datetime.ReasonDay, 8, parseDate, datetime.ValidDate},
-		{"a date, an octet after the form", "2026-01-01x", long, datetime.ReasonTrailing, 10, parseDate, datetime.ValidDate},
-		{"a date, a year that is not digits", "20x", long, datetime.ReasonDigit, 2, parseDate, datetime.ValidDate},
-		{"a time, an hour past 23", "24:00:00Z", 9, datetime.ReasonHour, 0, parseTime, datetime.ValidOffsetTime},
-		{"a time, an octet after the form", "10:00:00Zx", long, datetime.ReasonTrailing, 9, parseTime, datetime.ValidOffsetTime},
-		{"a time, an offset that is no offset", "10:00:00x", long, datetime.ReasonOffset, 8, parseTime, datetime.ValidOffsetTime},
+		{"a date, a letter", "2026-01-0x", long, datetime.ReasonDigit, 9, parseDate, datetime.StandardDate.Valid},
+		{"a date, a month past 12", "2026-13-01", 10, datetime.ReasonMonth, 5, parseDate, datetime.StandardDate.Valid},
+		{"a date, a day the month has not", "2026-02-30", 10, datetime.ReasonDay, 8, parseDate, datetime.StandardDate.Valid},
+		{"a date, an octet after the form", "2026-01-01x", long, datetime.ReasonTrailing, 10, parseDate, datetime.StandardDate.Valid},
+		{"a date, a year that is not digits", "20x", long, datetime.ReasonDigit, 2, parseDate, datetime.StandardDate.Valid},
+		{"a time, an hour past 23", "24:00:00Z", 9, datetime.ReasonHour, 0, parseTime, datetime.StandardTime.Valid},
+		{"a time, an octet after the form", "10:00:00Zx", long, datetime.ReasonTrailing, 9, parseTime, datetime.StandardTime.Valid},
+		{"a time, an offset that is no offset", "10:00:00x", long, datetime.ReasonOffset, 8, parseTime, datetime.StandardTime.Valid},
 		{"a time, a fraction that is long", "10:00:00.1234567890Z", 20, reasonFractionLength, 18, parseTime,
-			datetime.ValidOffsetTime},
+			datetime.StandardTime.Valid},
 		{"a date-time, a letter for the separator", "2026-01-01x", long, datetime.ReasonSeparator, 10, parseDateTime,
-			datetime.ValidDateTime},
+			datetime.StandardDateTime.Valid},
 		{"a date-time, a day the month has not", "2026-02-30T10:00:00Z", 20, datetime.ReasonDay, 8, parseDateTime,
-			datetime.ValidDateTime},
+			datetime.StandardDateTime.Valid},
 		{"a date-time, an octet after the form", "2026-01-01T10:00:00Zx", long, datetime.ReasonTrailing, 20, parseDateTime,
-			datetime.ValidDateTime},
-		{"a duration, no designator", "P1x", 3, datetime.ReasonDesignator, 2, parseDuration, datetime.ValidDuration},
-		{"a period, a day", "P1D", 3, datetime.ReasonComponent, 2, parsePeriod, datetime.ValidPeriod},
+			datetime.StandardDateTime.Valid},
+		{"a duration, no designator", "P1x", 3, datetime.ReasonDesignator, 2, parseDuration, datetime.StandardDuration.Valid},
+		{"a period, a day", "P1D", 3, datetime.ReasonComponent, 2, parsePeriod, datetime.StandardPeriod.Valid},
 	} {
 		text := guardedText(t, tc.prefix, tc.n)
 		refuses(t, tc.name, func() {
@@ -175,17 +175,17 @@ func TestAFaultIsReadAtItsOwnIndexAlone(t *testing.T) {
 	// A date that is read is read to its last octet and no more.
 	text := guardedText(t, "2026-01-01", 10)
 	refuses(t, "a date of 10 octets", func() {
-		if _, err := datetime.ParseDate(text); err != nil {
+		if _, err := datetime.StandardDate.Parse(text); err != nil {
 			t.Error(err)
 		}
 	})
 }
 
-func parseDate(s string) error     { _, err := datetime.ParseDate(s); return err }
-func parseTime(s string) error     { _, err := datetime.ParseOffsetTime(s); return err }
-func parseDateTime(s string) error { _, err := datetime.ParseDateTime(s); return err }
-func parseDuration(s string) error { _, err := datetime.ParseDuration(s); return err }
-func parsePeriod(s string) error   { _, err := datetime.ParsePeriod(s); return err }
+func parseDate(s string) error     { _, err := datetime.StandardDate.Parse(s); return err }
+func parseTime(s string) error     { _, err := datetime.StandardTime.Parse(s); return err }
+func parseDateTime(s string) error { _, err := datetime.StandardDateTime.Parse(s); return err }
+func parseDuration(s string) error { _, err := datetime.StandardDuration.Parse(s); return err }
+func parsePeriod(s string) error   { _, err := datetime.StandardPeriod.Parse(s); return err }
 
 // UnmarshalText of a Date reads the octets in place and keeps none: a text of any length is judged
 // at its eleventh octet, past which the memory faults, and a read that copied the text first would
@@ -254,12 +254,12 @@ func TestTheGuardedTextFaultsWhereItIsRead(t *testing.T) {
 		sinkByte = half[10]
 	}()
 	for name, read := range map[string]func(string){
-		"ParseDuration": func(s string) { _, _ = datetime.ParseDuration(s) },
-		"ValidDuration": func(s string) { sinkBool = datetime.ValidDuration(s) },
-		"ParsePeriod":   func(s string) { _, _ = datetime.ParsePeriod(s) },
-		"ValidPeriod":   func(s string) { sinkBool = datetime.ValidPeriod(s) },
-		"ParseDate":     func(s string) { _, _ = datetime.ParseDate(s) },
-		"ValidDate":     func(s string) { sinkBool = datetime.ValidDate(s) },
+		"ParseDuration": func(s string) { _, _ = datetime.StandardDuration.Parse(s) },
+		"ValidDuration": func(s string) { sinkBool = datetime.StandardDuration.Valid(s) },
+		"ParsePeriod":   func(s string) { _, _ = datetime.StandardPeriod.Parse(s) },
+		"ValidPeriod":   func(s string) { sinkBool = datetime.StandardPeriod.Valid(s) },
+		"ParseDate":     func(s string) { _, _ = datetime.StandardDate.Parse(s) },
+		"ValidDate":     func(s string) { sinkBool = datetime.StandardDate.Valid(s) },
 	} {
 		for _, n := range []int{1, 8} {
 			func() {
