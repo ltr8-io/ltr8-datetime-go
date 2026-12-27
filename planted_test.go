@@ -162,6 +162,21 @@ func TestAPlantedWrongAnswerFailsTheReader(t *testing.T) {
 		{"an option below 0, made", "choice-length-limit.duration.refused.1", `"min_length": -1`, `"min_length": 1`},
 		{"an option, a bound that is a time at another offset", "host-values.unknown.3", `"min": "09:00:00-00:00"`,
 			`"min": "09:00:01-00:00"`},
+		{"a count's seconds", "epoch-seconds-range.conversion.1", `"seconds": 0`, `"seconds": 1`},
+		{"a count's text", "epoch-seconds-grammar.issue.2", `"text": "0"`, `"text": "-0"`},
+		{"a count's date-time", "epoch-seconds-range.conversion.1", `"date_time": "1970-01-01T00:00:00Z"`,
+			`"date_time": "1970-01-01T00:00:01Z"`},
+		{"a count's seconds, as a value", "epoch-seconds-writing.written.5", `"seconds": 1659578233`,
+			`"seconds": 1659578234`},
+		{"a count's fraction, as a value", "epoch-seconds-writing.written.5", `"nanosecond": 0`, `"nanosecond": 1`},
+		{"a count of a read", "choice-length-limit.duration.default.8", `"count": 65`, `"count": 64`},
+		{"a count of a write", "epoch-seconds-writing.options.7", `"count": 10`, `"count": 9`},
+		{"a count of a text written past a bound", "epoch-seconds-length.set.19", `"written": "7"`, `"written": "07"`},
+		{"a constraint of a write", "writing-options.date.11", `"constraint": "min"`, `"constraint": "exclusive_max"`},
+		{"a reason of a write, DIGIT", "epoch-seconds-writing.options.3", `"reason": "DIGIT"`, `"reason": "FRACTION"`},
+		{"a verdict of a value under options, written for refused", "writing-options.date.3",
+			`"refused": {"constraint": "min"}`, `"written": "2025-12-31"`},
+		{"an option of a value", "writing-options.date.1", `"max": "2026-12-31"`, `"max": "2026-06-14"`},
 	} {
 		t.Run("failure/"+p.name, func(t *testing.T) {
 			res := plantedHub(t, func(dir string) { inCase(t, dir, p.id, p.old, p.replacement) })
@@ -210,6 +225,23 @@ func TestAPlantedWrongAnswerFailsTheReader(t *testing.T) {
 		{"no id", "rfc-examples.date.1", `{"id": "rfc-examples.date.1", `, `{`},
 		{"no format", "rfc-examples.date.1", `"format": "date", `, ``},
 		{"an accepted with no written", "rfc-examples.date.1", `, "written": "1985-04-12"`, ``},
+		{"a refusal for a length without a count", "choice-length-limit.duration.default.8", `, "count": 65`, ``},
+		{"a count beside a constraint that bounds no length", "options.date.39", `"constraint": "max"`,
+			`"constraint": "max", "count": 1`},
+		{"a count beside a reason", "date-grammar.date.2", `"index": 0`, `"index": 0, "count": 1`},
+		{"a count below 0", "choice-length-limit.duration.default.8", `"count": 65`, `"count": -1`},
+		{"a writer's reason beside a text", "date-grammar.date.2", `"reason": "DIGIT"`, `"reason": "YEAR"`},
+		{"a reason of no read and no writer, of a value", "choice-writing.date.4", `"reason": "YEAR"`,
+			`"reason": "MAGNITUDE"`},
+		{"keys of a case out of order", "rfc-examples.date.1", `"id": "rfc-examples.date.1", "format": "date"`,
+			`"format": "date", "id": "rfc-examples.date.1"`},
+		{"keys of a refusal out of order", "choice-length-limit.duration.default.8",
+			`{"constraint": "max_length", "count": 65}`, `{"count": 65, "constraint": "max_length"}`},
+		{"keys of options out of order", "options.date.39", `{"max": "2026-12-31", "min": "2026-01-01"}`,
+			`{"min": "2026-01-01", "max": "2026-12-31"}`},
+		{"a space where the layout has none", "rfc-examples.date.1", `"format": "date"`, `"format":  "date"`},
+		{"a character escaped where the layout writes it", "rfc-examples.date.1", `"input": "1985-04-12"`,
+			`"input": "1985\u002d04-12"`},
 		{"an id twice", "rfc-examples.date.1", `"rfc-examples.date.1"`, `"rfc-examples.date.2"`},
 	} {
 		t.Run("fault/"+p.name, func(t *testing.T) {
@@ -254,10 +286,36 @@ func TestAPlantedFaultOfTheSuiteFailsTheReader(t *testing.T) {
 			}
 		},
 		"a version of the case format that is not read": func(t *testing.T, dir string) {
-			rewrite(t, filepath.Join(dir, "README.md"), "version 2 of the case format.", "version 3 of the case format.")
+			rewrite(t, filepath.Join(dir, "README.md"), "version 3 of the case format.", "version 2 of the case format.")
+		},
+		"a writer's reason whose row says no case, of which a value is refused": func(t *testing.T, dir string) {
+			rewrite(t, filepath.Join(dir, "README.md"), "| a fraction of a second, which the form cannot write (A count of seconds) |",
+				"| no case: planted |")
+		},
+		"a README with no section of the writer's reasons": func(t *testing.T, dir string) {
+			rewrite(t, filepath.Join(dir, "README.md"), "\n## The writer's reasons\n", "\n## The writers' reasons\n")
+		},
+		"a README with no section of the writer's options": func(t *testing.T, dir string) {
+			rewrite(t, filepath.Join(dir, "README.md"), "\n## The writer's options\n", "\n## The writers' options\n")
+		},
+		"a README with no row of the writer's reasons": func(t *testing.T, dir string) {
+			readme := filepath.Join(dir, "README.md")
+			raw, err := os.ReadFile(readme)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept := slices.DeleteFunc(strings.Split(string(raw), "\n"), func(line string) bool {
+				return writerReasonRow.MatchString(line)
+			})
+			if err := os.WriteFile(readme, []byte(strings.Join(kept, "\n")), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a README with no row of the writer's options": func(t *testing.T, dir string) {
+			rewrite(t, filepath.Join(dir, "README.md"), "| `z_reading` | `time`, `date-time` |", "")
 		},
 		"a README that states no version": func(t *testing.T, dir string) {
-			rewrite(t, filepath.Join(dir, "README.md"), "The cases are written to version 2", "The cases are written for 2")
+			rewrite(t, filepath.Join(dir, "README.md"), "The cases are written to version 3", "The cases are written for 3")
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

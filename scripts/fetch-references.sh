@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Fetches the hub's conformance suite into the gitignored .references/ directory: the
-# conformance/cases/ directory of ltr8-datetime, the repository the ports of this library share.
-# hub_test.go asks this library every case but those of a capability it declares lacking.
+# conformance/cases/ directory of ltr8-datetime, the repository the ports of this library share,
+# and its conformance/tools/, whose planted faults the reader's own tests run. hub_test.go asks this
+# library every case but those of a capability it declares lacking.
 #
 # It is pinned to a commit by its full SHA, never a branch or a tag: the cases this library is held
 # to change with a deliberate commit here and with nothing else.
@@ -15,7 +16,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF_DIR="$REPO_ROOT/.references"
 
 HUB_REPO="https://github.com/ltr8-io/ltr8-datetime"
-HUB_PIN="53db1887ca89459f3134e2c7d68bf2e90421dd76"
+HUB_PIN="5f330a76b0ed13734820553d68e043a0e4144d27"
 
 if [ "${1:-}" = "--force" ]; then
   echo "==> --force: removing $REF_DIR"
@@ -24,8 +25,9 @@ fi
 
 # fetch_pinned <dir> <url> <commit> <path>...
 # Shallow-fetches exactly one commit into a checkout at <dir> that holds the paths given alone:
-# what else the repository holds is its own instructions and tools, and a copy of them inside this
-# tree would be read as this repository's.
+# what else the repository holds is its own instructions, and a copy of them inside this tree would
+# be read as this repository's. The paths are set on every run, so that a checkout made before a
+# path was added holds it too.
 fetch_pinned() {
   local dir="$1" url="$2" ref="$3"
   shift 3
@@ -37,8 +39,8 @@ fetch_pinned() {
     rm -rf "$path"
     git init --quiet "$path"
     git -C "$path" remote add origin "$url"
-    git -C "$path" sparse-checkout set --no-cone "$@"
   fi
+  git -C "$path" sparse-checkout set --no-cone "$@"
 
   local head
   head="$(git -C "$path" rev-parse --verify --quiet HEAD || true)"
@@ -53,7 +55,7 @@ fetch_pinned() {
   echo "    $dir -> $(git -C "$path" rev-parse --short HEAD)"
 }
 
-fetch_pinned hubs/ltr8-datetime "$HUB_REPO" "$HUB_PIN" /conformance/cases/
+fetch_pinned hubs/ltr8-datetime "$HUB_REPO" "$HUB_PIN" /conformance/cases/ /conformance/tools/
 
 echo
 echo "References ready in .references/"

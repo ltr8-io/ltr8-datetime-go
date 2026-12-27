@@ -448,7 +448,8 @@ fmt.Println(err)
 ```
 
 A count past the widest bound has a text, which no format writes, since a format writes only what
-its read reads: `strconv.FormatInt` writes it, and the hub's suite states four such counts.
+its read reads: `strconv.FormatInt` writes it. The hub's suite states four such counts, each refused
+for its bound by a format of no option.
 
 ## What it refuses
 
@@ -809,7 +810,7 @@ text in code points. The package uses nothing else outside the standard library.
 ## Building
 
 ```sh
-./scripts/fetch-references.sh    # the conformance suite the tests read, from the hub
+./scripts/fetch-references.sh    # the conformance suite the tests read, and its tools, from the hub
 test -z "$(gofmt -l .)"
 go mod tidy -diff
 go vet ./...
@@ -817,6 +818,9 @@ go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
 GOARCH=386 go test ./...         # where an int has 32 bits; it runs on x86 alone
 ```
+
+The tests run the hub's own planted faults with its `conformance/tools/ltr8cases.py`, which needs
+Python 3.11 or later as `python3`.
 
 ## Issues and contributions
 

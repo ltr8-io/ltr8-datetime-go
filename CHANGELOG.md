@@ -8,7 +8,8 @@ every port; its patch is this port's own.
 The functions and the parsers become formats, one for each form, which read and write a value under
 one set of options, for ltr8-io/ltr8-io-standards#99, and a sixth format reads and writes a count
 of seconds from the epoch, for ltr8-io/ltr8-datetime#58. The suite's pin moves to
-ltr8-io/ltr8-datetime at `53db188`, which adds the count's cases. Against 1.0.0 it removes released
+ltr8-io/ltr8-datetime at `5f330a7`, written to version 3 of the case format, which adds the
+count's cases and writes under options. Against 1.0.0 it removes released
 names; each break is listed here.
 
 What a caller of 1.0.0 loses:

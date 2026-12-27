@@ -142,29 +142,41 @@ port of the project is ready, and with a patch when it is ready itself.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 27 of a lone surrogate, the 4 values of
-  a duration past 2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the types
-  cannot hold (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE` and
-  `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
-  `TestDurationText`, and the texts that read past either range are cases that run. It has `octets`
-  and runs those 511, the 8 of a year that the form cannot write, the 15 of a fraction that a count
-  cannot write, and the 10 that state an option below 0. A count is read to its instant, its count
-  and its canonical text, and the date-time of the count where the case states one; its value is
-  judged by a read with the widest bounds, and a value past them, which no format writes, is refused
-  for its bound and its text is the host's `strconv` (`pastTheWidest`). Each case is asked of every
-  read in its three forms, a range in a larger text beyond ASCII and the octets among them, of the
-  format of its options and, where it has none, of the standard one; of `AppendString`; and an
-  accepted value of every write of the writer of its reading and of the format of its options, into
-  a destination with a byte before and room after, which a refused write leaves as it was. The
-  counts are asserted, by family, by format and in all, and against the hub's README; the suite is
-  at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never
-  skips (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
-  (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
-  dates, so that another port copies it.
+- **Every case of the hub's suite runs and passes**, at version 3 of the case format, but the 27 of
+  a lone surrogate, the 5 values of a duration past 2^63 - 1 nanoseconds and the 3 of a period past
+  32 bits of months, which the types cannot hold (`TestHub`). The port declares that it lacks
+  `lone_surrogates`, `MAGNITUDE` and `MONTHS_RANGE`, and no capability of an answer: it has
+  `write_options`, `write_reasons` and `count`. The one value that a `time.Duration` holds past the
+  range, -2^63, is asked by `TestDurationText` and `TestMagnitudeComesBeforeTheLengths`, and the
+  texts that read past either range are cases that run. It has `octets` and runs those 511, the 11
+  of a year that the form cannot write, the 17 of a fraction that a count cannot write, and the 10
+  that state an option below 0. A count is read to its instant, its count and its canonical text,
+  which the runner holds to `AppendSeconds` until the hub rules which read answers it, and the
+  date-time of the count where the case states one. Each case is asked of every read in its three
+  forms, a range in a larger text beyond ASCII and the octets among them, of the format of its
+  options and, where it has none, of the standard one too; a case of a text of `AppendString`; an
+  accepted value of every write and check of those formats, but where its written breaks a length
+  of its own, refused for it with written's count, and then written by the format without that
+  length; a value refused for a constraint on it, read again with the options of the text and
+  written again under all its options; and a value case of every write and check of the format of
+  its options, or of no option and the standard one. A write is into a destination with a byte
+  before and room after, which a refused write leaves as it was; a writer's reason is a
+  `*TextError`, another reason the read's `*SyntaxError`, and a constraint a `*ConstraintError` with
+  the case's count and the bound by rule. The counts are asserted, by family, by format, by
+  capability, by declaration, by what was asked and in all, and against the hub's README; the suite
+  is at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory`
+  never skips (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
+  (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite, its layout and its
+  README's tables of the writer's reasons and options, and knows nothing of dates, so that another
+  port copies it.
 - **The reader fails what is wrong**: a planted wrong answer of each member a case can state, a
-  refused text planted as accepted for each format, and each fault of the suite's shape, fail it
-  through the function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
-  `TestAPlantedFaultOfTheSuiteFailsTheReader`).
+  refused text planted as accepted for each format, and each fault of the suite's shape and layout,
+  fail it through the function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
+  `TestAPlantedFaultOfTheSuiteFailsTheReader`); a wrong answer of each kind put in place of the
+  port's, at each entry point, fails the very case
+  (`TestAPlantedWrongAnswerOfThePortFailsTheReader`); and the hub's own three plants, of answers, of
+  layout and of what version 3 adds, each fail it (`TestTheHubsPlantsFailTheReader`, which runs the
+  hub's `ltr8cases.py` with Python 3.11 or later).
 - **A text is read strictly, by this package**, by RFC 3339, XML Schema and the contract's order,
   and never by the host's reads. It is held to a second reading apart from the library: regular
   expressions of the ABNF and the lexical forms, and big integers for the values. Every date of
