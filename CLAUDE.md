@@ -189,8 +189,12 @@ dates, so that another port copies it.
   reads (`TestALengthRefusalStatesTheUnitAndTheLimit`). It is judged first, from the length in bytes
   alone where that settles it, a text of more than four times the maximum or of fewer bytes than the
   least, and read only between. The test maps memory that faults for every byte of such a text, so a
-  scan before the judgement or a count that reads it is a failed test and no crash
-  (`TestNoTextThatTheLengthRefusesIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`). It is built for
+  scan before the judgement or a count that reads it is a failed test and no crash, of the quiet
+  reads and the checks (`TestNoTextThatTheLengthRefusesIsRead`,
+  `TestTheGuardedTextFaultsWhereItIsRead`). The library's own refusal of a length counts the text
+  whole, since its `Count` is the text's length in code points beside its `Bound`, of a read, a
+  range, octets and a write alike, a character beyond U+FFFF one, and -1 for both on every other
+  constraint (`TestALengthRefusalHoldsTheCount`). It is built for
   darwin and linux, and holds `unsafe`, which no other file may.
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).

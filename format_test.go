@@ -827,7 +827,7 @@ func TestTheKindOfEachName(t *testing.T) {
 	}{
 		{reflect.TypeFor[datetime.SyntaxError](), []field{{"Reason", reflect.TypeFor[datetime.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[datetime.ConstraintError](), []field{{"Constraint", reflect.TypeFor[datetime.Constraint]()},
-			{"Bound", reflect.TypeFor[int64]()}}},
+			{"Count", reflect.TypeFor[int64]()}, {"Bound", reflect.TypeFor[int64]()}}},
 		{reflect.TypeFor[datetime.LimitError](), []field{{"Limit", reflect.TypeFor[datetime.Limit]()},
 			{"Bound", reflect.TypeFor[int64]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[datetime.TextError](), []field{{"Reason", reflect.TypeFor[datetime.TextReason]()}}},
@@ -985,5 +985,95 @@ func TestTheKindOfEachName(t *testing.T) {
 		reflect.TypeOf(err) == reflect.TypeFor[*datetime.ConstraintError]() ||
 		reflect.TypeOf(err) == reflect.TypeFor[*datetime.LimitError]() {
 		t.Errorf("NewDurationFormat answers a %T for options of no format", err)
+	}
+}
+
+// The library's own refusal of a length holds the text's count in code points beside the bound, of
+// a read and of a write, whatever its size: a character beyond U+FFFF counts one, where it is four
+// octets. A text past four times the maximum in octets, which the judgement refuses unread, is
+// counted whole for the error. Every other constraint holds -1 for both.
+func TestALengthRefusalHoldsTheCount(t *testing.T) {
+	const astral = "\U0001F600"
+	short, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(8))})
+	must(t, err)
+	tight, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(3))})
+	must(t, err)
+	count, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MinLength: new(int64(4)),
+		Max: new(int64(50))})
+	must(t, err)
+	long := "P" + strings.Repeat(astral, 64) + "Y"
+	huge := "PT" + strings.Repeat("0", 5000) + "1S"
+	for _, tc := range []struct {
+		name         string
+		call         func() error
+		constraint   datetime.Constraint
+		count, bound int64
+	}{
+		{"a read past the maximum, of characters beyond U+FFFF", func() error {
+			_, err := datetime.StandardPeriod.Parse(long)
+			return err
+		}, datetime.ConstraintMaxLength, 66, 64},
+		{"a read of a range", func() error {
+			_, err := datetime.StandardPeriod.ParseRange("é"+long+"é", 2, 2+len(long))
+			return err
+		}, datetime.ConstraintMaxLength, 66, 64},
+		{"a read of octets", func() error {
+			_, err := datetime.StandardDuration.ParseBytes([]byte("x"+long), 1, 1+len(long))
+			return err
+		}, datetime.ConstraintMaxLength, 66, 64},
+		{"a read refused unread by the judgement", func() error {
+			_, err := datetime.StandardDuration.Parse(huge)
+			return err
+		}, datetime.ConstraintMaxLength, 5004, 64},
+		{"a read below the least", func() error {
+			_, err := short.Parse("P" + astral + "D")
+			return err
+		}, datetime.ConstraintMinLength, 3, 8},
+		{"a read of a count", func() error {
+			_, err := count.ParseSeconds(astral + "1")
+			return err
+		}, datetime.ConstraintMinLength, 2, 4},
+		{"a value function's read", func() error {
+			_, err := datetime.ParsePeriodValue(datetime.StandardPeriod, long, func(m int32) int32 { return m })
+			return err
+		}, datetime.ConstraintMaxLength, 66, 64},
+		{"UnmarshalText of a Period", func() error {
+			var p datetime.Period
+			return p.UnmarshalText([]byte(long))
+		}, datetime.ConstraintMaxLength, 66, 64},
+		{"a write of a text", func() error {
+			_, err := short.AppendString(nil, "P"+astral+astral)
+			return err
+		}, datetime.ConstraintMinLength, 3, 8},
+		{"a write of a count's text", func() error {
+			_, err := count.AppendString(nil, astral)
+			return err
+		}, datetime.ConstraintMinLength, 1, 4},
+		{"a write of a duration", func() error {
+			_, err := short.Append(nil, time.Hour)
+			return err
+		}, datetime.ConstraintMinLength, 4, 8},
+		{"a write of a period", func() error {
+			_, err := tight.Append(nil, datetime.NewPeriod(18))
+			return err
+		}, datetime.ConstraintMaxLength, 5, 3},
+		{"a write of a count", func() error {
+			_, err := count.AppendSeconds(nil, 7)
+			return err
+		}, datetime.ConstraintMinLength, 1, 4},
+		{"a bound on the value, of a read", func() error {
+			_, err := count.ParseSeconds("5100")
+			return err
+		}, datetime.ConstraintMax, -1, -1},
+		{"a bound on the value, of a write", func() error {
+			_, err := count.AppendSeconds(nil, 5100)
+			return err
+		}, datetime.ConstraintMax, -1, -1},
+	} {
+		err := tc.call()
+		refusal, ok := err.(*datetime.ConstraintError)
+		if !ok || refusal.Constraint != tc.constraint || refusal.Count != tc.count || refusal.Bound != tc.bound {
+			t.Errorf("%s: %#v, want %s of count %d and bound %d", tc.name, err, tc.constraint, tc.count, tc.bound)
+		}
 	}
 }

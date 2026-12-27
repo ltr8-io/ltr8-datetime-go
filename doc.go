@@ -40,7 +40,9 @@
 //
 // A duration's, a period's and a count's text is held to a length, 64 code points by default, which
 // a format raises to 512 at most. The length is counted in code points, by ltr8-unicode-units, and
-// is judged before any octet of the text is read where the text's length in bytes settles it.
+// is judged before any octet of the text is read where the text's length in bytes settles it. The
+// refusal of a length, a [*ConstraintError], holds the text's length in code points beside the
+// bound, so a read that makes one counts the text whole; Valid and the quiet reads do not.
 //
 // This is the Go port of ltr8-datetime, a library that answers alike in several languages:
 // https://github.com/ltr8-io/ltr8-datetime.

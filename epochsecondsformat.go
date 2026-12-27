@@ -285,7 +285,8 @@ func (f *EpochSecondsFormat) lengthFigure(c Constraint) int64 {
 
 func refuseEpochSecondsRead[T text](f *EpochSecondsFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()))
+		return libraryError(j, from+j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()),
+			readCount(text[from:to], j))
 	}
 	s := whole(text)
 	switch j.kind {
@@ -306,7 +307,8 @@ func refuseEpochSecondsRead[T text](f *EpochSecondsFormat, text T, from, to int,
 // write of a count would have appended, which is ASCII and nil where the write is of a string.
 func (f *EpochSecondsFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()))
+		return libraryError(j, j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()),
+			writeCount(j, given, made))
 	}
 	switch j.kind {
 	case refusedUnwritable:

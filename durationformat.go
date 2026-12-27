@@ -11,10 +11,10 @@ import (
 // [StandardDuration].
 type DurationOptions struct {
 	// MinLength admits a text of at least this many code points, 0 or more. Unset admits any
-	// length. A text of fewer octets than it is refused unread.
+	// length. A text of fewer octets than it is judged unread.
 	MinLength *int64
 	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. A text of
-	// more than four times it in octets is refused unread, and one between is counted.
+	// more than four times it in octets is judged unread, and one between is counted.
 	MaxLength *int64
 	// FractionDigits admits a fraction of a second that is a whole number of 10^-n seconds, n
 	// being 0 to 9.
@@ -227,7 +227,8 @@ func judgeDuration[T text](f *DurationFormat, part T) (int64, judged) {
 
 func refuseDurationRead[T text](f *DurationFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatDuration, false, f.lengthFigure(j.constraint()))
+		return libraryError(j, from+j.index, whatDuration, false, f.lengthFigure(j.constraint()),
+			readCount(text[from:to], j))
 	}
 	s := whole(text)
 	switch j.kind {
@@ -249,10 +250,11 @@ func refuseDurationRead[T text](f *DurationFormat, text T, from, to int, j judge
 
 // refuseWrite makes the error of a write refused: of the caller's own text, or of made, the text a
 // write of a value would have appended, which is ASCII and nil where the write is of a string. A
-// text's length is counted only for a caller's refusal.
+// text's length is counted only for a refusal of its length.
 func (f *DurationFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatDuration, false, f.lengthFigure(j.constraint()))
+		return libraryError(j, j.index, whatDuration, false, f.lengthFigure(j.constraint()),
+			writeCount(j, given, made))
 	}
 	switch j.kind {
 	case refusedUnwritable:

@@ -148,7 +148,18 @@ func BenchmarkTooLong(b *testing.B) {
 			benchSink = parser.Valid(wide)
 		}
 	})
+	// The library's own error holds the text's count, so Parse counts a text refused for its length
+	// whole, where Valid reads none of it.
+	for _, text := range []string{"PT" + strings.Repeat("0", 254) + "S", "PT" + strings.Repeat("0", 1<<20) + "S"} {
+		b.Run(fmt.Sprint(len(text), " octets, Parse"), func(b *testing.B) {
+			for b.Loop() {
+				_, benchError = datetime.StandardDuration.Parse(text)
+			}
+		})
+	}
 }
+
+var benchError error
 
 func BenchmarkWrite(b *testing.B) {
 	d, _ := datetime.NewDate(2026, 5, 17)

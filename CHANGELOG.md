@@ -70,6 +70,11 @@ zero format panics where it is used, and `==` of two does not compile.
   with a `*TextError` of the new `TextReasonFraction`. `EpochSecondsReadRefusal` and
   `EpochSecondsWriteRefusal` add `MaxDigits`, handed its figure and the index of the first digit
   past it.
+- `ConstraintError.Count`, before `Bound`: the length in code points of the text refused for
+  `MinLength` or `MaxLength`, of the text read or of the text a write would have written, and -1
+  for every other constraint, as `Bound` is. A read that refuses a text for its length counts it
+  whole to make the error; `Valid`, the quiet reads and the checks count no more than the judgement
+  needs.
 
 What it must change:
 
@@ -77,7 +82,9 @@ What it must change:
   for each. `new(64)` of an option becomes `new(int64(64))`: `MinLength`, `MaxLength` and
   `FractionDigits` are each an `*int64`, and were an `*int`. The format beside an error of
   `NewDateFormat` and its like is nil, where the parser beside one was the zero one.
-- `ConstraintError.Bound` is an `int64`, and was an `int`.
+- `ConstraintError.Bound` is an `int64`, and was an `int`. The error is 32 bytes, and was 24. A
+  text far past the maximum, which 1.0.0's reads refused unread, is counted whole for the error's
+  `Count`; a caller that reads such texts and wants no count uses `TryParse` or `Valid`.
 - A format's write of a duration or a period is held to the format's `MinLength` and `MaxLength`,
   as its read is, and its write of any value to the format's bounds, `FractionDigits` and
   `MultipleOf`: a write refuses for the option what a read would refuse.

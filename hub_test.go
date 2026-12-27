@@ -1231,12 +1231,17 @@ func judgeRefusal(c suiteCase, err error, moved int) error {
 		if string(refusal.Constraint) != camel(c.constraint) {
 			return fmt.Errorf("refused by %s, want %s", refusal.Constraint, camel(c.constraint))
 		}
-		want := int64(-1)
+		want, count := int64(-1), int64(-1)
 		if c.constraint == "min_length" || c.constraint == "max_length" {
-			want = lengthBound(c)
+			want, count = lengthBound(c), int64(codePointsOf(c.text))
 		}
 		if refusal.Bound != want {
 			return fmt.Errorf("refused with the bound %d, want %d", refusal.Bound, want)
+		}
+		// The suite states no count; a length's is the text's own, counted here apart from the
+		// library.
+		if refusal.Count != count {
+			return fmt.Errorf("refused with the count %d, want %d", refusal.Count, count)
 		}
 	}
 	return nil

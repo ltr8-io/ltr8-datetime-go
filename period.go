@@ -42,7 +42,8 @@ func (p Period) String() string {
 func (p Period) MarshalText() ([]byte, error) { return StandardPeriod.Append(nil, p) }
 
 // UnmarshalText reads a period as [StandardPeriod] does, to its default length of 64 code points,
-// which is judged before any octet is read where the length in bytes settles it. A refusal leaves
+// which is judged before any octet is read where the length in bytes settles it, and a text
+// refused for it is counted whole for the error's Count. A refusal leaves
 // the Period as it was. encoding/json hands it the text after it has replaced a lone surrogate or
 // an octet that is no UTF-8 with U+FFFD, which is refused as any character beyond ASCII is. No
 // period that [Period.MarshalText] writes is longer than 14 octets, "-P178956970Y8M", so every one

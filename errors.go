@@ -250,13 +250,20 @@ const (
 // A ConstraintError is the refusal of a text, or of a value read from one or to be written, by an
 // option. The refusal of a length is of the text, judged before the text is read as a duration or a
 // period, so the text may be of the format or not. A text of more than four times the maximum in
-// octets, or of fewer octets than the least, is refused unread, and one between is counted in code
-// points. The error holds nothing of the text and no value, so it is safe to log: a caller who
-// wants the value that an option refused reads the text with a format of no option on the value,
-// or makes the format's refusal its own.
+// octets, or of fewer octets than the least, is judged unread, and one between is counted in code
+// points as far as the judgement needs. The error holds nothing of the text but its length, Count,
+// for which a text refused for its length is counted whole, and no value, so it is safe to log: a
+// caller who wants the value that an option refused reads the text with a format of no option on
+// the value, or makes the format's refusal its own.
 type ConstraintError struct {
 	// Constraint is the option that is broken.
 	Constraint Constraint
+
+	// Count is the length in code points of the text that broke MinLength or MaxLength: of the
+	// text read, or of the text a write would have written. It is -1 for any other option. A text
+	// refused for its length is counted whole to make the error. A caller that builds the error
+	// sets Count, since Go's zero value is 0, and -1 means none.
+	Count int64
 
 	// Bound is the MinLength or the MaxLength, in code points, that a text broke, which is the
 	// caller's own option or the default, and -1 for any other option. It is the option's figure

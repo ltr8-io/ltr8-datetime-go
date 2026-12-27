@@ -17,7 +17,7 @@ import (
 // cannot be taken away. The hub's docs/surface.md lists the Go's names of 1.0.0, which this list
 // replaces in the next minor release (the README, From 1.0.0).
 var wantSurface = []string{
-	"Constraint", "ConstraintError", "ConstraintError.Bound", "ConstraintError.Constraint",
+	"Constraint", "ConstraintError", "ConstraintError.Bound", "ConstraintError.Constraint", "ConstraintError.Count",
 	"ConstraintError.Error", "ConstraintExclusiveMax", "ConstraintExclusiveMin",
 	"ConstraintFractionDigits", "ConstraintMax", "ConstraintMaxLength", "ConstraintMin",
 	"ConstraintMinLength", "ConstraintMultipleOf", "Date", "Date.Compare", "Date.Day", "Date.In",

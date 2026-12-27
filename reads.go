@@ -718,14 +718,15 @@ func validDuration[T text](f *DurationFormat, part T) bool {
 // "PT" are refused as both standards refuse them.
 //
 // A text whose length breaks MinLength or MaxLength is refused first, for that: a text of more than
-// four times MaxLength in octets, or of fewer octets than MinLength, is refused unread, and one
-// between is counted. What the RFC and the schema admit and this library refuses is a fraction of
-// ten digits or more, and a duration of more than 2^63 - 1 nanoseconds either side of zero, which
-// no time.Duration holds. A duration that an option refuses is refused by the first of
-// FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf that it breaks. The refusal
-// is the format's DurationReadRefusal's, by default a [*SyntaxError], a [*LimitError] or a
-// [*ConstraintError], and the time.Duration beside it is 0. The standard library's
-// time.ParseDuration reads other texts, such as 1h30m0s, and none of these.
+// four times MaxLength in octets, or of fewer octets than MinLength, is judged unread, and one
+// between is counted as far as the judgement needs; the error counts it whole, for its Count. What
+// the RFC and the schema admit and this library refuses is a fraction of ten digits or more, and a
+// duration of more than 2^63 - 1 nanoseconds either side of zero, which no time.Duration holds. A
+// duration that an option refuses is refused by the first of FractionDigits, Min, ExclusiveMin,
+// Max, ExclusiveMax and MultipleOf that it breaks. The refusal is the format's
+// DurationReadRefusal's, by default a [*SyntaxError], a [*LimitError] or a [*ConstraintError], and
+// the time.Duration beside it is 0. The standard library's time.ParseDuration reads other texts,
+// such as 1h30m0s, and none of these.
 func (f *DurationFormat) Parse(text string) (time.Duration, error) {
 	return parseDuration(f, text,
 		0, len(text))

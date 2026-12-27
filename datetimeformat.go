@@ -172,7 +172,7 @@ func judgeDateTime[T text](f *DateTimeFormat, part T) (fields, judged) {
 
 func refuseDateTimeRead[T text](f *DateTimeFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatDateTime, false, 0)
+		return libraryError(j, from+j.index, whatDateTime, false, 0, -1)
 	}
 	s := whole(text)
 	switch j.kind {
@@ -192,7 +192,7 @@ func refuseDateTimeRead[T text](f *DateTimeFormat, text T, from, to int, j judge
 // refuseWrite makes the error of a write refused, as [TimeFormat]'s does.
 func (f *DateTimeFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatDateTime, false, 0)
+		return libraryError(j, j.index, whatDateTime, false, 0, -1)
 	}
 	switch j.kind {
 	case refusedUnwritable:

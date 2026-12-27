@@ -619,6 +619,10 @@ is read, and none past the default without that choice.** The length is judged b
 read where the text's length in bytes settles it, a text of more than four times the maximum in
 bytes or of fewer bytes than the least, and read only as far as the count needs between: a text that
 is too long is refused for its length with a `*ConstraintError`, whatever else is wrong with it.
+The error's `Count` is the text's length in code points beside its `Bound`, of the text read or of
+the text a write would have written, and -1 for any option that is no length: a read that makes
+the error counts the text whole, and `Valid`, the quiet reads and the checks count no more than the
+judgement needs.
 
 **A write is held to the length as a read is**: a format writes a duration, a period or a count only
 where its text is within `MinLength` and `MaxLength`, and no value has a text past the default.
@@ -761,6 +765,8 @@ alone.
 | `StandardDuration.Valid` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 396 ns | none |
 | `Valid` of a duration format of `MaxLength` 512 | 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
 | `StandardDuration.Valid` | a text of more than 256 octets, any to 1 MiB, refused unread | 6 ns | none |
+| `StandardDuration.Parse` | a text of 257 octets, refused for its length and counted whole for the error's `Count` | 0.1 µs | 32 B, once |
+| `StandardDuration.Parse` | a text of 1 MiB, refused for its length and counted whole | 0.25 ms | 32 B, once |
 | `StandardTime.Valid` | a fraction of 1 KiB, refused | 0.59 µs | none |
 | `Valid` of a time, a date-time | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
 | `Date.String` | | 14 ns | 16 B, once |
@@ -772,13 +778,14 @@ alone.
 | `time.Parse(time.RFC3339Nano)` | 35 octets | 96 ns | 160 B, 3 times |
 
 A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where
-its length is past the default and not yet more than four times it. **A time and a
-date-time have no length to judge first, and the dearest text of them is a long fraction:** the form
-is judged to its end before the length of the fraction is, since a fault of the form is earlier in
-the contract's order, so `10:00:00.` and a million nines and a `Z` is read to its last digit, for a
-refusal that costs 0.6 ns an octet, 0.58 ms for 1 MiB, and allocates nothing. A caller who takes a
-time or a date-time from a stranger bounds the text it gives, as a caller of `encoding/json` does by
-the size of the body.
+its length is past the default and not yet more than four times it, by `Valid` and the quiet reads;
+`Parse` counts a text refused for its length whole, about 0.24 ns an octet, for the error's `Count`.
+**A time and a date-time have no length to judge first, and the dearest text of them is a long
+fraction:** the form is judged to its end before the length of the fraction is, since a fault of the
+form is earlier in the contract's order, so `10:00:00.` and a million nines and a `Z` is read to its
+last digit, for a refusal that costs 0.6 ns an octet, 0.58 ms for 1 MiB, and allocates nothing. A
+caller who takes a time or a date-time from a stranger bounds the text it gives, as a caller of
+`encoding/json` does by the size of the body.
 
 A `Date` is 16 octets on a platform whose `int` has 64 bits and 12 on one that has 32, an
 `OffsetTime` 12 and a `Period` 4. No value holds a pointer.
