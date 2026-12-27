@@ -174,7 +174,7 @@ func refuseDateTimeRead[T text](f *DateTimeFormat, text T, from, to int, j judge
 	if f.read == nil {
 		return libraryError(j, from+j.index, whatDateTime, false, 0)
 	}
-	s := whole(text)
+	s := handed(text, to)
 	switch j.kind {
 	case refusedBound:
 		return answered(f.read.Bound(s, from, to, f, j.constraint(), f.b.bound(j.constraint())),

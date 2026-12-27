@@ -92,7 +92,9 @@ Every read of one format reads a text exactly where `Parse` does, and refuses it
 at the same index. **An index counts bytes from the start of the text given**, and not from `from`:
 a range is read where it lies, so that an index is one into the caller's whole text. A read of
 octets judges them where they are, with no copy. The quiet reads and the checks make no error and
-call no refusal, and allocate nothing. A range out of the text panics, as `text[from:to]` does.
+call no refusal, and allocate nothing. A range out of order or past `len(text)` panics with the
+library's message, before any octet is read, and a range of a `[]byte` is held to its `len` and not
+its `cap`.
 
 ```go
 // A range of a larger text is read where it lies, and an index counts from the text's start.
@@ -430,10 +432,10 @@ error a refused read or write returns. Where one is nil a refusal is the library
 method is called only where a read or a write refuses, never by a quiet read or a check, and its
 error is returned as it is; an error answered must not be nil, and a nil one panics, naming the
 method. Each is handed the format that refused and why: a read's methods the very string the read
-was given and the range read, and a read of octets the whole array as a string made for the call
-alone; a write's methods text and never the value, the caller's own string or the text the write
-would have appended. A write's `Length` is handed no text, and its `Unwritable` nothing of the
-value.
+was given and the range read, and a read of octets a copy of the array up to the range's end, made
+for the call alone; a write's methods text and never the value, the caller's own string or the text
+the write would have appended. A write's `Length` is handed no text, and its `Unwritable` nothing of
+the value.
 
 | Method | Of | Handed, after the text and the format | The library's own error |
 |---|---|---|---|
@@ -564,15 +566,18 @@ fmt.Println(millis.Valid("2026-05-17T10:00:00.123Z"), millis.Valid("2026-05-17T1
 `encoding.TextUnmarshaler`, so `encoding/json` writes one as a string and reads one from a string,
 as a field, an element of a slice and a value of a map. A `Date` is also the key of a map.
 
-- `MarshalText` gives the text. A `Date` with a year outside 0000 to 9999 has none, and is refused
-  with a `*TextError`, so a field that may hold one is a pointer or a `string`.
-- `UnmarshalText` reads exactly as `StandardDate`, `StandardTime` and `StandardPeriod` do,
-under the default length. It refuses a text of more than 256 octets, the default's four times,
-without a read of it, counts one of 65 to 256, copies none and keeps nothing of the octets. A
-refusal is the same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No
-period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText`
-reads every one back. A text of more than 64 code points, which a format with a raised `MaxLength`
-reads, is one of leading zeros, and a field that may hold one is a `string`.
+- `MarshalText` gives the value's own text, as 1.0.0 did: it takes no format and no option and is
+  held to no length, and it answers what 1.0.0 answered. A `Date` with a year outside 0000 to 9999
+  has none, and is refused with a `*TextError`, as at 1.0.0, so a field that may hold one is a
+  pointer or a `string`. `String` gives the same text, and a year outside them as `Date.String`
+  says.
+- `UnmarshalText` reads exactly as `StandardDate`, `StandardTime` and `StandardPeriod` do, as at
+  1.0.0, under the default length. It refuses a text of more than 256 octets, the default's four
+  times, without a read of it, counts one of 65 to 256, copies none and keeps nothing of the octets.
+  A refusal is the same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No
+  period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText`
+  reads every one back. A text of more than 64 code points, which a format with a raised `MaxLength`
+  reads, is one of leading zeros, and a field that may hold one is a `string`.
 - A JSON `null` is no text, and `encoding/json` leaves the field as it was without calling it.
 - `encoding/json` turns a lone surrogate, and an octet that is no UTF-8, into U+FFFD before it
   gives the text over, and no text read holds that character, so the read refuses it.

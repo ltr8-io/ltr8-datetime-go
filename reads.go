@@ -9,7 +9,7 @@ import "time"
 
 // ---- the reads of a date ----
 func parseDate[T text](f *DateFormat, text T, from, to int) (Date, error) {
-	r, j := judgeDate(f, text[from:to])
+	r, j := judgeDate(f, ranged(text, from, to))
 	if !j.ok() {
 		return Date{}, refuseDateRead(f, text, from, to, j)
 	}
@@ -17,14 +17,14 @@ func parseDate[T text](f *DateFormat, text T, from, to int) (Date, error) {
 }
 
 func tryParseDate[T text](f *DateFormat, text T, from, to int) (Date, bool) {
-	r, j := judgeDate(f, text[from:to])
+	r, j := judgeDate(f, ranged(text, from, to))
 	if !j.ok() {
 		return Date{}, false
 	}
 	return Date{year: int64(r.year), month: uint8(r.month - 1), day: uint8(r.day - 1)}, true
 }
 func parseDateString[T text](f *DateFormat, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDate(f, part); !j.ok() {
 		return "", refuseDateRead(f, text, from, to, j)
 	}
@@ -32,7 +32,7 @@ func parseDateString[T text](f *DateFormat, text T, from, to int) (string, error
 }
 
 func tryParseDateString[T text](f *DateFormat, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDate(f, part); !j.ok() {
 		return "", false
 	}
@@ -57,14 +57,15 @@ func validDate[T text](f *DateFormat, part T) bool {
 func (f *DateFormat) Parse(text string) (Date, error) { return parseDate(f, text, 0, len(text)) }
 
 // ParseRange reads text[from:to] as [DateFormat.Parse] reads a text. An index of a refusal counts
-// from the start of text, and not from from. A range out of the text panics, as text[from:to] does.
+// from the start of text, and not from from. A range out of order or past len(text) panics, with
+// the library's message.
 func (f *DateFormat) ParseRange(text string, from, to int) (Date, error) {
 	return parseDate(f, text, from, to)
 }
 
 // ParseBytes reads text[from:to] as [DateFormat.Parse] reads a text. It judges the octets where
-// they are, with no copy, and an index counts octets from the start of text. A range out of the
-// array panics.
+// they are, with no copy, and an index counts octets from the start of text. A range out of order
+// or past len(text) panics, though it be within cap(text).
 func (f *DateFormat) ParseBytes(text []byte, from, to int) (Date, error) {
 	return parseDate(f, text, from, to)
 }
@@ -130,13 +131,13 @@ func (f *DateFormat) Valid(text string) bool { return validDate(f, text) }
 // ValidRange reports whether [DateFormat.ParseRange] reads text[from:to].
 func (f *DateFormat) ValidRange(text string, from, to int) bool {
 	return validDate(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 // ValidBytes reports whether [DateFormat.ParseBytes] reads text[from:to].
 func (f *DateFormat) ValidBytes(text []byte, from, to int) bool {
 	return validDate(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 func parseDateValue[T text, V any](f *DateFormat, text T, from, to int, value func(year int64,
@@ -144,7 +145,7 @@ func parseDateValue[T text, V any](f *DateFormat, text T, from, to int, value fu
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDate(f, text[from:to])
+	r, j := judgeDate(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, refuseDateRead(f, text, from, to, j)
@@ -157,7 +158,7 @@ func tryParseDateValue[T text, V any](f *DateFormat, text T, from, to int, value
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDate(f, text[from:to])
+	r, j := judgeDate(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, false
@@ -211,7 +212,7 @@ func TryParseDateValueBytes[V any](f *DateFormat, text []byte, from, to int, val
 
 // ---- the reads of a time ----
 func parseOffsetTime[T text](f *TimeFormat, text T, from, to int) (OffsetTime, error) {
-	r, j := judgeOffsetTime(f, text[from:to])
+	r, j := judgeOffsetTime(f, ranged(text, from, to))
 	if !j.ok() {
 		return OffsetTime{}, refuseOffsetTimeRead(f, text, from, to, j)
 	}
@@ -219,14 +220,14 @@ func parseOffsetTime[T text](f *TimeFormat, text T, from, to int) (OffsetTime, e
 }
 
 func tryParseOffsetTime[T text](f *TimeFormat, text T, from, to int) (OffsetTime, bool) {
-	r, j := judgeOffsetTime(f, text[from:to])
+	r, j := judgeOffsetTime(f, ranged(text, from, to))
 	if !j.ok() {
 		return OffsetTime{}, false
 	}
 	return offsetTimeOf(r, f.z), true
 }
 func parseOffsetTimeString[T text](f *TimeFormat, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeOffsetTime(f, part); !j.ok() {
 		return "", refuseOffsetTimeRead(f, text, from, to, j)
 	}
@@ -234,7 +235,7 @@ func parseOffsetTimeString[T text](f *TimeFormat, text T, from, to int) (string,
 }
 
 func tryParseOffsetTimeString[T text](f *TimeFormat, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeOffsetTime(f, part); !j.ok() {
 		return "", false
 	}
@@ -266,15 +267,15 @@ func (f *TimeFormat) Parse(text string) (OffsetTime, error) {
 }
 
 // ParseRange reads text[from:to] as [TimeFormat.Parse] reads a text. An index of a refusal
-// counts from the start of text, and not from from. A range out of the text panics, as
-// text[from:to] does.
+// counts from the start of text, and not from from. A range out of order or past len(text) panics,
+// with the library's message.
 func (f *TimeFormat) ParseRange(text string, from, to int) (OffsetTime, error) {
 	return parseOffsetTime(f, text, from, to)
 }
 
-// ParseBytes reads text[from:to] as [TimeFormat.Parse] reads a text. It judges the octets
-// where they are, with no copy, and an index counts octets from the start of text. A range out of
-// the array panics.
+// ParseBytes reads text[from:to] as [TimeFormat.Parse] reads a text. It judges the octets where
+// they are, with no copy, and an index counts octets from the start of text. A range out of order
+// or past len(text) panics, though it be within cap(text).
 func (f *TimeFormat) ParseBytes(text []byte, from, to int) (OffsetTime, error) {
 	return parseOffsetTime(f, text, from, to)
 }
@@ -341,13 +342,13 @@ func (f *TimeFormat) Valid(text string) bool { return validOffsetTime(f, text) }
 // ValidRange reports whether [TimeFormat.ParseRange] reads text[from:to].
 func (f *TimeFormat) ValidRange(text string, from, to int) bool {
 	return validOffsetTime(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 // ValidBytes reports whether [TimeFormat.ParseBytes] reads text[from:to].
 func (f *TimeFormat) ValidBytes(text []byte, from, to int) bool {
 	return validOffsetTime(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 func parseOffsetTimeValue[T text, V any](f *TimeFormat, text T, from, to int,
@@ -356,7 +357,7 @@ func parseOffsetTimeValue[T text, V any](f *TimeFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeOffsetTime(f, text[from:to])
+	r, j := judgeOffsetTime(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, refuseOffsetTimeRead(f, text, from, to, j)
@@ -370,7 +371,7 @@ func tryParseTimeValue[T text, V any](f *TimeFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeOffsetTime(f, text[from:to])
+	r, j := judgeOffsetTime(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, false
@@ -429,7 +430,7 @@ func TryParseTimeValueBytes[V any](f *TimeFormat, text []byte, from, to int,
 
 // ---- the reads of a date-time ----
 func parseDateTime[T text](f *DateTimeFormat, text T, from, to int) (time.Time, error) {
-	r, j := judgeDateTime(f, text[from:to])
+	r, j := judgeDateTime(f, ranged(text, from, to))
 	if !j.ok() {
 		return time.Time{}, refuseDateTimeRead(f, text, from, to, j)
 	}
@@ -437,14 +438,14 @@ func parseDateTime[T text](f *DateTimeFormat, text T, from, to int) (time.Time, 
 }
 
 func tryParseDateTime[T text](f *DateTimeFormat, text T, from, to int) (time.Time, bool) {
-	r, j := judgeDateTime(f, text[from:to])
+	r, j := judgeDateTime(f, ranged(text, from, to))
 	if !j.ok() {
 		return time.Time{}, false
 	}
 	return dateTimeOf(r, f.z), true
 }
 func parseDateTimeString[T text](f *DateTimeFormat, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDateTime(f, part); !j.ok() {
 		return "", refuseDateTimeRead(f, text, from, to, j)
 	}
@@ -452,7 +453,7 @@ func parseDateTimeString[T text](f *DateTimeFormat, text T, from, to int) (strin
 }
 
 func tryParseDateTimeString[T text](f *DateTimeFormat, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDateTime(f, part); !j.ok() {
 		return "", false
 	}
@@ -492,15 +493,15 @@ func (f *DateTimeFormat) Parse(text string) (time.Time, error) {
 }
 
 // ParseRange reads text[from:to] as [DateTimeFormat.Parse] reads a text. An index of a refusal
-// counts from the start of text, and not from from. A range out of the text panics, as
-// text[from:to] does.
+// counts from the start of text, and not from from. A range out of order or past len(text) panics,
+// with the library's message.
 func (f *DateTimeFormat) ParseRange(text string, from, to int) (time.Time, error) {
 	return parseDateTime(f, text, from, to)
 }
 
 // ParseBytes reads text[from:to] as [DateTimeFormat.Parse] reads a text. It judges the octets where
-// they are, with no copy, and an index counts octets from the start of text. A range out of the
-// array panics.
+// they are, with no copy, and an index counts octets from the start of text. A range out of order
+// or past len(text) panics, though it be within cap(text).
 func (f *DateTimeFormat) ParseBytes(text []byte, from, to int) (time.Time, error) {
 	return parseDateTime(f, text, from, to)
 }
@@ -567,13 +568,13 @@ func (f *DateTimeFormat) Valid(text string) bool { return validDateTime(f, text)
 // ValidRange reports whether [DateTimeFormat.ParseRange] reads text[from:to].
 func (f *DateTimeFormat) ValidRange(text string, from, to int) bool {
 	return validDateTime(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 // ValidBytes reports whether [DateTimeFormat.ParseBytes] reads text[from:to].
 func (f *DateTimeFormat) ValidBytes(text []byte, from, to int) bool {
 	return validDateTime(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 func parseDateTimeValue[T text, V any](f *DateTimeFormat, text T, from, to int,
@@ -582,7 +583,7 @@ func parseDateTimeValue[T text, V any](f *DateTimeFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDateTime(f, text[from:to])
+	r, j := judgeDateTime(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, refuseDateTimeRead(f, text, from, to, j)
@@ -597,7 +598,7 @@ func tryParseDateTimeValue[T text, V any](f *DateTimeFormat, text T, from, to in
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDateTime(f, text[from:to])
+	r, j := judgeDateTime(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, false
@@ -657,7 +658,7 @@ func TryParseDateTimeValueBytes[V any](f *DateTimeFormat, text []byte, from, to 
 
 // ---- the reads of a duration ----
 func parseDuration[T text](f *DurationFormat, text T, from, to int) (time.Duration, error) {
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, refuseDurationRead(f, text, from, to, j)
 	}
@@ -665,14 +666,14 @@ func parseDuration[T text](f *DurationFormat, text T, from, to int) (time.Durati
 }
 
 func tryParseDuration[T text](f *DurationFormat, text T, from, to int) (time.Duration, bool) {
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, false
 	}
 	return time.Duration(r), true
 }
 func parseDurationNanoseconds[T text](f *DurationFormat, text T, from, to int) (int64, error) {
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, refuseDurationRead(f, text, from, to, j)
 	}
@@ -680,14 +681,14 @@ func parseDurationNanoseconds[T text](f *DurationFormat, text T, from, to int) (
 }
 
 func tryParseDurationNanoseconds[T text](f *DurationFormat, text T, from, to int) (int64, bool) {
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, false
 	}
 	return r, true
 }
 func parseDurationString[T text](f *DurationFormat, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDuration(f, part); !j.ok() {
 		return "", refuseDurationRead(f, text, from, to, j)
 	}
@@ -695,7 +696,7 @@ func parseDurationString[T text](f *DurationFormat, text T, from, to int) (strin
 }
 
 func tryParseDurationString[T text](f *DurationFormat, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgeDuration(f, part); !j.ok() {
 		return "", false
 	}
@@ -732,15 +733,15 @@ func (f *DurationFormat) Parse(text string) (time.Duration, error) {
 }
 
 // ParseRange reads text[from:to] as [DurationFormat.Parse] reads a text. An index of a refusal
-// counts from the start of text, and not from from. A range out of the text panics, as
-// text[from:to] does.
+// counts from the start of text, and not from from. A range out of order or past len(text) panics,
+// with the library's message.
 func (f *DurationFormat) ParseRange(text string, from, to int) (time.Duration, error) {
 	return parseDuration(f, text, from, to)
 }
 
 // ParseBytes reads text[from:to] as [DurationFormat.Parse] reads a text. It judges the octets where
-// they are, with no copy, and an index counts octets from the start of text. A range out of the
-// array panics.
+// they are, with no copy, and an index counts octets from the start of text. A range out of order
+// or past len(text) panics, though it be within cap(text).
 func (f *DurationFormat) ParseBytes(text []byte, from, to int) (time.Duration, error) {
 	return parseDuration(f, text, from, to)
 }
@@ -844,13 +845,13 @@ func (f *DurationFormat) Valid(text string) bool { return validDuration(f, text)
 // ValidRange reports whether [DurationFormat.ParseRange] reads text[from:to].
 func (f *DurationFormat) ValidRange(text string, from, to int) bool {
 	return validDuration(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 // ValidBytes reports whether [DurationFormat.ParseBytes] reads text[from:to].
 func (f *DurationFormat) ValidBytes(text []byte, from, to int) bool {
 	return validDuration(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 func parseDurationValue[T text, V any](f *DurationFormat, text T, from, to int,
@@ -858,7 +859,7 @@ func parseDurationValue[T text, V any](f *DurationFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, refuseDurationRead(f, text, from, to, j)
@@ -871,7 +872,7 @@ func tryParseDurationValue[T text, V any](f *DurationFormat, text T, from, to in
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgeDuration(f, text[from:to])
+	r, j := judgeDuration(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, false
@@ -925,7 +926,7 @@ func TryParseDurationValueBytes[V any](f *DurationFormat, text []byte, from, to 
 
 // ---- the reads of a period ----
 func parsePeriod[T text](f *PeriodFormat, text T, from, to int) (Period, error) {
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		return Period{}, refusePeriodRead(f, text, from, to, j)
 	}
@@ -933,14 +934,14 @@ func parsePeriod[T text](f *PeriodFormat, text T, from, to int) (Period, error) 
 }
 
 func tryParsePeriod[T text](f *PeriodFormat, text T, from, to int) (Period, bool) {
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		return Period{}, false
 	}
 	return Period{months: int32(r)}, true
 }
 func parsePeriodMonths[T text](f *PeriodFormat, text T, from, to int) (int32, error) {
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, refusePeriodRead(f, text, from, to, j)
 	}
@@ -948,14 +949,14 @@ func parsePeriodMonths[T text](f *PeriodFormat, text T, from, to int) (int32, er
 }
 
 func tryParsePeriodMonths[T text](f *PeriodFormat, text T, from, to int) (int32, bool) {
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		return 0, false
 	}
 	return int32(r), true
 }
 func parsePeriodString[T text](f *PeriodFormat, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgePeriod(f, part); !j.ok() {
 		return "", refusePeriodRead(f, text, from, to, j)
 	}
@@ -963,7 +964,7 @@ func parsePeriodString[T text](f *PeriodFormat, text T, from, to int) (string, e
 }
 
 func tryParsePeriodString[T text](f *PeriodFormat, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := ranged(text, from, to)
 	if _, j := judgePeriod(f, part); !j.ok() {
 		return "", false
 	}
@@ -992,14 +993,15 @@ func (f *PeriodFormat) Parse(text string) (Period, error) {
 }
 
 // ParseRange reads text[from:to] as [PeriodFormat.Parse] reads a text. An index of a refusal counts
-// from the start of text, and not from from. A range out of the text panics, as text[from:to] does.
+// from the start of text, and not from from. A range out of order or past len(text) panics, with
+// the library's message.
 func (f *PeriodFormat) ParseRange(text string, from, to int) (Period, error) {
 	return parsePeriod(f, text, from, to)
 }
 
 // ParseBytes reads text[from:to] as [PeriodFormat.Parse] reads a text. It judges the octets where
-// they are, with no copy, and an index counts octets from the start of text. A range out of the
-// array panics.
+// they are, with no copy, and an index counts octets from the start of text. A range out of order
+// or past len(text) panics, though it be within cap(text).
 func (f *PeriodFormat) ParseBytes(text []byte, from, to int) (Period, error) {
 	return parsePeriod(f, text, from, to)
 }
@@ -1101,13 +1103,13 @@ func (f *PeriodFormat) Valid(text string) bool { return validPeriod(f, text) }
 // ValidRange reports whether [PeriodFormat.ParseRange] reads text[from:to].
 func (f *PeriodFormat) ValidRange(text string, from, to int) bool {
 	return validPeriod(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 // ValidBytes reports whether [PeriodFormat.ParseBytes] reads text[from:to].
 func (f *PeriodFormat) ValidBytes(text []byte, from, to int) bool {
 	return validPeriod(f,
-		text[from:to])
+		ranged(text, from, to))
 }
 
 func parsePeriodValue[T text, V any](f *PeriodFormat, text T, from, to int,
@@ -1115,7 +1117,7 @@ func parsePeriodValue[T text, V any](f *PeriodFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, refusePeriodRead(f, text, from, to, j)
@@ -1128,7 +1130,7 @@ func tryParsePeriodValue[T text, V any](f *PeriodFormat, text T, from, to int,
 	if value == nil {
 		panic("datetime: the value function is nil")
 	}
-	r, j := judgePeriod(f, text[from:to])
+	r, j := judgePeriod(f, ranged(text, from, to))
 	if !j.ok() {
 		var zero V
 		return zero, false

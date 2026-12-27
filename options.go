@@ -210,13 +210,38 @@ func codePoints[T text](s T) int64 {
 	return int64(units.CodePoints(any(s).([]byte)))
 }
 
-// whole is the text a caller's read refusal is handed: the very string the read was given, or the
-// whole array of a read of octets, copied for the call alone.
+// whole is a text as a string: the very string, or a copy of the octets.
 func whole[T text](s T) string {
 	if v, ok := any(s).(string); ok {
 		return v
 	}
 	return string(any(s).([]byte))
+}
+
+// handed is the text a caller's read refusal is handed: the very string the read was given, or a
+// copy of the array of a read of octets up to the range's end, made for the call alone, so that
+// every index into it is an index into the array.
+func handed[T text](s T, to int) string {
+	if v, ok := any(s).(string); ok {
+		return v
+	}
+	return string(any(s).([]byte)[:to])
+}
+
+// ranged is text[from:to], checked against len(text) before any octet is read. A slice of a
+// []byte is checked against its cap, so text[from:to] alone would read octets past len that the
+// caller never passed. A range out of order or past the text panics with the library's message,
+// which holds the range and the length and nothing of the text.
+func ranged[T text](text T, from, to int) T {
+	if from < 0 || from > to || to > len(text) {
+		outOfRange(from, to, len(text))
+	}
+	return text[from:to]
+}
+
+// outOfRange panics for a range out of a text of length octets.
+func outOfRange(from, to, length int) {
+	panic(fmt.Sprintf("datetime: the range [%d:%d] is out of a text of %d octets", from, to, length))
 }
 
 // spelled is the text a caller's write refusal is handed: the caller's own string, or a copy of
