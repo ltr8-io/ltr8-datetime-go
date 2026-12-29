@@ -205,22 +205,46 @@ func must[T any](v T, err error) T {
 
 func ptr[T any](v T) *T { return &v }
 
+// askInt and askBool are the answer of an accessor of the library asked through the Asker, which
+// counts it: an integer as an int64, and false or 0 where the call fails, which the fields then
+// show.
+func askInt(ask *Asker, fn any, v any) int64 {
+	out, err := ask.Call(fn, v)
+	if err != nil || len(out) == 0 {
+		return 0
+	}
+	return reflect.ValueOf(out[0]).Int()
+}
+
+func askBool(ask *Asker, fn any, v any) bool {
+	out, err := ask.Call(fn, v)
+	if err != nil || len(out) == 0 {
+		return false
+	}
+	b, _ := out[0].(bool)
+	return b
+}
+
 // fieldsOfKind is the fields of the library's value as a case states them.
-func fieldsOfKind(kind string) func(v any) (any, error) {
-	return func(v any) (any, error) {
+func fieldsOfKind(kind string) func(v any, ask *Asker) (any, error) {
+	return func(v any, ask *Asker) (any, error) {
 		switch kind {
 		case "date":
 			d, ok := v.(datetime.Date)
 			if !ok {
 				return nil, fmt.Errorf("a %T, and not a Date", v)
 			}
-			return map[string]any{"year": d.Year(), "month": int64(d.Month()), "day": int64(d.Day())}, nil
+			return map[string]any{"year": askInt(ask, datetime.Date.Year, d), "month": askInt(ask, datetime.Date.Month, d),
+				"day": askInt(ask, datetime.Date.Day, d)}, nil
 		case "time":
 			t, ok := v.(datetime.OffsetTime)
 			if !ok {
 				return nil, fmt.Errorf("a %T, and not an OffsetTime", v)
 			}
-			return clockOf(t, t.OffsetMinutes(), t.UnknownOffset()), nil
+			return map[string]any{"hour": askInt(ask, datetime.OffsetTime.Hour, t), "minute": askInt(ask, datetime.OffsetTime.Minute, t),
+				"second": askInt(ask, datetime.OffsetTime.Second, t), "nanosecond": askInt(ask, datetime.OffsetTime.Nanosecond, t),
+				"offset_minutes": askInt(ask, datetime.OffsetTime.OffsetMinutes, t),
+				"unknown_offset": askBool(ask, datetime.OffsetTime.UnknownOffset, t)}, nil
 		case "date-time":
 			t, ok := v.(time.Time)
 			if !ok {
@@ -241,7 +265,7 @@ func fieldsOfKind(kind string) func(v any) (any, error) {
 			if !ok {
 				return nil, fmt.Errorf("a %T, and not a Period", v)
 			}
-			return map[string]any{"months": int64(p.Months())}, nil
+			return map[string]any{"months": askInt(ask, datetime.Period.Months, p)}, nil
 		}
 		t, ok := v.(time.Time)
 		if !ok {
@@ -328,7 +352,7 @@ func dateTimeOf(m map[string]any) any {
 		return nil
 	}
 	t := time.Date(int(num(m, "year")), time.Month(num(m, "month")), int(num(m, "day")), parts[0], parts[1], parts[2], parts[3], location(parts[4], unknown))
-	back, err := fieldsOfKind("date-time")(t)
+	back, err := fieldsOfKind("date-time")(t, nil)
 	if err != nil || !sameJSON(back, m) {
 		return nil
 	}
@@ -909,7 +933,7 @@ func formatAdapter(kind string) *FormatAdapter {
 		RefusalTypes:   refusalTypes,
 		OptionsRefusal: reflect.TypeOf(errors.New("")),
 		Value:          valueOfKind(kind),
-		Fields:         fieldsOfKind(kind),
+		FieldsAsk:      fieldsOfKind(kind),
 		Around:         [2]string{"\U0001F40D\xff", "\xfe\U0001F980"},
 		AroundOctets:   [2][]byte{[]byte("\xc2\xa7\xff"), []byte("\xfe\xe2\x80\xa0")},
 		Continues:      [2]string{"1", "0"},
@@ -944,10 +968,12 @@ func formatAdapter(kind string) *FormatAdapter {
 
 func isEpoch(c *Case) bool { return c.Format == "epoch-seconds" }
 
+// The reasons of the host's protocols set aside, each with the port's test that holds it.
 const (
-	fieldsRead   = "an accessor of the value, which the adapter's Fields reads of each value a case reads"
-	hostProtocol = "a protocol of the host (an order, fmt.Stringer, encoding.TextMarshaler and its " +
-		"reverse), which the port's own tests hold"
+	orderOf   = "an order of the host's protocol, which no case states; TestOrder"
+	stringOf  = "fmt.Stringer, which no case states; TestString"
+	marshalOf = "encoding.TextMarshaler, which no case states; TestJSONOfAField"
+	readOf    = "encoding.TextUnmarshaler, which no case states; TestUnmarshalTextReadsToTheDefault"
 )
 
 // firstTwo is the first two code points of a case's input, which a refusal holds nothing of.
@@ -963,24 +989,21 @@ func portAdapter() *Adapter {
 		Script: "../scripts/fetch-references.sh", Source: "..",
 		Formats: formats,
 		Counts:  datetimeCounts,
+		FieldsAsks: []string{"Date.Year", "Date.Month", "Date.Day", "OffsetTime.Hour", "OffsetTime.Minute",
+			"OffsetTime.Second", "OffsetTime.Nanosecond", "OffsetTime.OffsetMinutes", "OffsetTime.UnknownOffset",
+			"Period.Months"},
 		SetAside: map[string]string{
-			"NewDate":       "a maker of a value, which the adapter's Value asks of a case's fields",
-			"NewOffsetTime": "the same",
-			"NewPeriod":     "the same",
-			"DateOf":        "a conversion of a time.Time to its date, which no case states",
-			// The methods of the values the reads answer: each accessor is read by the adapter's
-			// Fields of every value read, and the rest are the host's protocols, which the port's
-			// own tests hold.
-			"Date.Year": fieldsRead, "Date.Month": fieldsRead, "Date.Day": fieldsRead,
-			"OffsetTime.Hour": fieldsRead, "OffsetTime.Minute": fieldsRead, "OffsetTime.Second": fieldsRead,
-			"OffsetTime.Nanosecond": fieldsRead, "OffsetTime.OffsetMinutes": fieldsRead,
-			"OffsetTime.UnknownOffset": fieldsRead, "Period.Months": fieldsRead,
-			"Date.In":      "a conversion of a date to a time.Time in a location, which no case states",
-			"Date.Compare": hostProtocol, "Date.String": hostProtocol, "Date.MarshalText": hostProtocol,
-			"Date.UnmarshalText": hostProtocol, "OffsetTime.Compare": hostProtocol, "OffsetTime.String": hostProtocol,
-			"OffsetTime.MarshalText": hostProtocol, "OffsetTime.UnmarshalText": hostProtocol,
-			"Period.Compare": hostProtocol, "Period.String": hostProtocol, "Period.MarshalText": hostProtocol,
-			"Period.UnmarshalText": hostProtocol,
+			"NewDate":       "a maker of a value, which the adapter's Value calls of a case's fields; TestNewDate",
+			"NewOffsetTime": "the same; TestNewOffsetTime",
+			"NewPeriod":     "the same; TestValuesAreImmutableAndHashAlike",
+			"DateOf":        "a conversion of a time.Time to its date, which no case states; TestDateOf",
+			// The methods of the values the reads answer that no case asks: each accessor is asked
+			// by the adapter's FieldsAsk, and the rest are the host's protocols.
+			"Date.In":      "a conversion of a date to a time.Time in a location, which no case states; TestDateIn",
+			"Date.Compare": orderOf, "OffsetTime.Compare": orderOf, "Period.Compare": orderOf,
+			"Date.String": stringOf, "OffsetTime.String": stringOf, "Period.String": stringOf,
+			"Date.MarshalText": marshalOf, "OffsetTime.MarshalText": marshalOf, "Period.MarshalText": marshalOf,
+			"Date.UnmarshalText": readOf, "OffsetTime.UnmarshalText": readOf, "Period.UnmarshalText": readOf,
 		},
 		Refusal: refusal,
 		Declared: map[string]string{
@@ -1319,6 +1342,16 @@ var datetimeCounts = Counts{
 		"TryParseStringRange(among characters past U+FFFF)":              23538,
 		"TryParseTimeValueRange(among characters past U+FFFF)":           5454,
 		"ValidRange(among characters past U+FFFF)":                       23538,
+		"Date.Day":                 33996,
+		"Date.Month":               33996,
+		"Date.Year":                33996,
+		"OffsetTime.Hour":          45096,
+		"OffsetTime.Minute":        45096,
+		"OffsetTime.Nanosecond":    45096,
+		"OffsetTime.OffsetMinutes": 45096,
+		"OffsetTime.Second":        45096,
+		"OffsetTime.UnknownOffset": 45096,
+		"Period.Months":            11106,
 	},
 }
 

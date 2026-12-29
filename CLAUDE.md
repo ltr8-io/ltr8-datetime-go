@@ -213,8 +213,11 @@ Each is easy to break silently; the test that holds it is named.
   `TestAnAnswerIsComparedByItsType`, `TestOneTypeMayBeTheRefusalOfSeveralKinds`,
   `TestAFigureOfSeveralValuesIsHeldByEach`, `TestAFigureOfTheReadmeIsReadWithItsUnit`,
   `TestTheDigitBoundOfAWriteIsHeld`, `TestARunIsJudgedByMovingItAndByTheWordsOfOtherCases`,
-  `TestARunOfTheTextAWriteWouldWriteIsListed`). Each check of the suite's files and of its
-  README, and each statement of the adapter, planted wrong in the made-up hub, is found
+  `TestARunOfTheTextAWriteWouldWriteIsListed`, `TestARunOfAnOctetsCaseIsMovedInTheOctets`,
+  `TestAFormatOfNoHiddenPartsIsListed`, `TestAReadWhoseReceiverTakesNoCallerIsStated`,
+  `TestAnEntryUnderNoOptionIsHeldToTheStandardFormat`,
+  `TestAnAccessorOfFieldsIsCountedAndASetAsideNamesATest`). Each check of the suite's files and of
+  its README, and each statement of the adapter, planted wrong in the made-up hub, is found
   (`TestEachFaultOfTheMadeUpSuiteIsFound`, `TestEachStatementOfTheMadeUpAdapterIsHeld`).
   `suite_test.go` reads the suite's texts for
   `host_test.go` and `independent_test.go`, and judges no case.
