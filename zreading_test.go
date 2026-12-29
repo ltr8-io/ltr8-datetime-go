@@ -28,10 +28,10 @@ func TestZReadingNames(t *testing.T) {
 
 func TestAZReadingThatIsNeitherIsRefused(t *testing.T) {
 	bad := datetime.ZReading(2)
-	if _, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: bad}); err == nil {
+	if _, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ZReading: bad}); err == nil {
 		t.Error("an OffsetTimeParser of no reading was made")
 	}
-	if _, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: bad}); err == nil {
+	if _, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ZReading: bad}); err == nil {
 		t.Error("a DateTimeParser of no reading was made")
 	}
 }
@@ -51,14 +51,14 @@ func TestEachReadingOfEachSpelling(t *testing.T) {
 	} {
 		for _, z := range readings {
 			want := tc.unknown[z]
-			tp, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: z})
+			tp, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ZReading: z})
 			must(t, err)
 			ot, err := tp.Parse("10:00:00" + tc.offset)
 			must(t, err)
 			if ot.UnknownOffset() != want {
 				t.Errorf("a time of %s under %v: unknown %v, want %v", tc.offset, z, ot.UnknownOffset(), want)
 			}
-			dp, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: z})
+			dp, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ZReading: z})
 			must(t, err)
 			dt, err := dp.Parse("2026-05-17T10:00:00" + tc.offset)
 			must(t, err)
@@ -68,12 +68,12 @@ func TestEachReadingOfEachSpelling(t *testing.T) {
 		}
 		// The plain functions, the zero parsers and the text unmarshalled read the default.
 		def := tc.unknown[datetime.ZReadingRFC9557]
-		ot, _ := datetime.ParseOffsetTime("10:00:00" + tc.offset)
-		zero, _ := datetime.OffsetTimeParser{}.Parse("10:00:00" + tc.offset)
+		ot, _ := datetime.StandardTime.Parse("10:00:00" + tc.offset)
+		zero, _ := datetime.StandardTime.Parse("10:00:00" + tc.offset)
 		var viaText datetime.OffsetTime
 		must(t, viaText.UnmarshalText([]byte("10:00:00"+tc.offset)))
-		dt, _ := datetime.ParseDateTime("2026-05-17T10:00:00" + tc.offset)
-		dzero, _ := datetime.DateTimeParser{}.Parse("2026-05-17T10:00:00" + tc.offset)
+		dt, _ := datetime.StandardDateTime.Parse("2026-05-17T10:00:00" + tc.offset)
+		dzero, _ := datetime.StandardDateTime.Parse("2026-05-17T10:00:00" + tc.offset)
 		if ot.UnknownOffset() != def || zero != ot || viaText != ot ||
 			(dt.Location() == datetime.UnknownOffset()) != def || dzero != dt {
 			t.Errorf("the default of %s is not rfc9557's", tc.offset)
@@ -83,9 +83,9 @@ func TestEachReadingOfEachSpelling(t *testing.T) {
 
 // The reading changes no refusal, no bound and no instant.
 func TestTheReadingMovesNoBoundAndNoRefusal(t *testing.T) {
-	lo, _ := datetime.ParseOffsetTime("09:00:00-00:00")
+	lo, _ := datetime.StandardTime.Parse("09:00:00-00:00")
 	for _, z := range readings {
-		p, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: z, Min: &lo})
+		p, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ZReading: z, Min: &lo})
 		must(t, err)
 		for _, text := range []string{"09:00:00Z", "09:00:00+00:00", "08:59:59Z"} {
 			_, err := p.Parse(text)
@@ -116,10 +116,10 @@ func TestThePlainWritersWriteUnderRFC9557(t *testing.T) {
 		if got := tc.v.String(); got != tc.plain {
 			t.Errorf("%s: String is %q, want %q", tc.name, got, tc.plain)
 		}
-		if got := tc.v.TextAs(datetime.ZReadingRFC9557); got != tc.plain {
+		if got := timeTextAs(tc.v, datetime.ZReadingRFC9557); got != tc.plain {
 			t.Errorf("%s: TextAs rfc9557 is %q, want %q", tc.name, got, tc.plain)
 		}
-		if got := tc.v.TextAs(datetime.ZReadingRFC3339); got != tc.rfc3339 {
+		if got := timeTextAs(tc.v, datetime.ZReadingRFC3339); got != tc.rfc3339 {
 			t.Errorf("%s: TextAs rfc3339 is %q, want %q", tc.name, got, tc.rfc3339)
 		}
 		if got, _ := tc.v.MarshalText(); string(got) != tc.plain {
@@ -137,13 +137,13 @@ func TestThePlainWritersWriteUnderRFC9557(t *testing.T) {
 		{"a fixed zone of 0", instant.In(time.FixedZone("GMT", 0)), "2026-05-17T10:00:00+00:00", "2026-05-17T10:00:00Z"},
 		{"a zone of +1", instant.In(time.FixedZone("", 3600)), "2026-05-17T11:00:00+01:00", "2026-05-17T11:00:00+01:00"},
 	} {
-		if got, err := datetime.DateTimeText(tc.t); err != nil || got != tc.plain {
+		if got, err := dateTimeText(tc.t); err != nil || got != tc.plain {
 			t.Errorf("%s: DateTimeText is %q, %v, want %q", tc.name, got, err, tc.plain)
 		}
-		if got, err := datetime.DateTimeTextAs(tc.t, datetime.ZReadingRFC9557); err != nil || got != tc.plain {
+		if got, err := dateTimeTextAs(tc.t, datetime.ZReadingRFC9557); err != nil || got != tc.plain {
 			t.Errorf("%s: DateTimeTextAs rfc9557 is %q, %v, want %q", tc.name, got, err, tc.plain)
 		}
-		if got, err := datetime.DateTimeTextAs(tc.t, datetime.ZReadingRFC3339); err != nil || got != tc.rfc3339 {
+		if got, err := dateTimeTextAs(tc.t, datetime.ZReadingRFC3339); err != nil || got != tc.rfc3339 {
 			t.Errorf("%s: DateTimeTextAs rfc3339 is %q, %v, want %q", tc.name, got, err, tc.rfc3339)
 		}
 	}
@@ -154,22 +154,22 @@ func TestThePlainWritersWriteUnderRFC9557(t *testing.T) {
 func TestARoundTripUnderEachReading(t *testing.T) {
 	texts := []string{"10:00:00Z", "10:00:00z", "10:00:00+00:00", "10:00:00-00:00", "10:00:00+05:30", "10:00:00.5-08:00"}
 	for _, z := range readings {
-		tp, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: z})
+		tp, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ZReading: z})
 		must(t, err)
-		dp, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: z})
+		dp, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ZReading: z})
 		must(t, err)
 		for _, text := range texts {
 			a, err := tp.Parse(text)
 			must(t, err)
-			b, err := tp.Parse(a.TextAs(z))
+			b, err := tp.Parse(timeTextAs(a, z))
 			must(t, err)
 			if a != b {
-				t.Errorf("%s under %v: %q reads as %v", text, z, a.TextAs(z), b)
+				t.Errorf("%s under %v: %q reads as %v", text, z, timeTextAs(a, z), b)
 			}
 			full := "2026-05-17T" + text
 			c, err := dp.Parse(full)
 			must(t, err)
-			written, err := datetime.DateTimeTextAs(c, z)
+			written, err := dateTimeTextAs(c, z)
 			must(t, err)
 			d, err := dp.Parse(written)
 			must(t, err)
@@ -183,17 +183,17 @@ func TestARoundTripUnderEachReading(t *testing.T) {
 	// Under rfc9557 a Z is written Z and a -00:00 is written Z, which says what it said.
 	for text, want := range map[string]string{"10:00:00Z": "10:00:00Z", "10:00:00-00:00": "10:00:00Z",
 		"10:00:00+00:00": "10:00:00+00:00"} {
-		v, _ := datetime.ParseOffsetTime(text)
+		v, _ := datetime.StandardTime.Parse(text)
 		if got := v.String(); got != want {
 			t.Errorf("%s is written %q, want %q", text, got, want)
 		}
 	}
 	// Under rfc3339 a Z and a +00:00 are written Z, and a -00:00 is written -00:00.
-	p, _ := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{ZReading: datetime.ZReadingRFC3339})
+	p, _ := datetime.NewTimeFormat(datetime.OffsetTimeOptions{ZReading: datetime.ZReadingRFC3339})
 	for text, want := range map[string]string{"10:00:00Z": "10:00:00Z", "10:00:00+00:00": "10:00:00Z",
 		"10:00:00-00:00": "10:00:00-00:00"} {
 		v, _ := p.Parse(text)
-		if got := v.TextAs(datetime.ZReadingRFC3339); got != want {
+		if got := timeTextAs(v, datetime.ZReadingRFC3339); got != want {
 			t.Errorf("%s is written %q under rfc3339, want %q", text, got, want)
 		}
 	}
@@ -218,12 +218,12 @@ func TestTheConstructionRuleOfAHostValue(t *testing.T) {
 	}
 	for name, tc := range zones {
 		v := instant.In(tc.in)
-		text, err := datetime.DateTimeText(v)
+		text, err := dateTimeText(v)
 		must(t, err)
 		if got := text[len(text)-len(tc.text):]; got != tc.text {
 			t.Errorf("%s is written %q, want the offset %q", name, text, tc.text)
 		}
-		back, err := datetime.ParseDateTime(text)
+		back, err := datetime.StandardDateTime.Parse(text)
 		must(t, err)
 		if (back.Location() == datetime.UnknownOffset()) != tc.unknown {
 			t.Errorf("%s: %q reads back at %v", name, text, back.Location())
@@ -239,7 +239,7 @@ func TestTheConstructionRuleOfAHostValue(t *testing.T) {
 	if viaJSON.Location() == datetime.UnknownOffset() {
 		t.Error("the host's JSON keeps the unknown offset")
 	}
-	if text, _ := datetime.DateTimeText(viaJSON); text[len(text)-6:] != "+00:00" {
+	if text, _ := dateTimeText(viaJSON); text[len(text)-6:] != "+00:00" {
 		t.Errorf("a time.Time that has lost the mark is written %q, a known 0", text)
 	}
 }
@@ -262,11 +262,11 @@ func TestNewOffsetTimeTakesTheMark(t *testing.T) {
 // give, writes the default.
 func TestAZReadingThatIsNeitherIsRefusedByTheWriter(t *testing.T) {
 	now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
-	if text, err := datetime.DateTimeTextAs(now, datetime.ZReading(2)); err == nil || text != "" {
+	if text, err := dateTimeTextAs(now, datetime.ZReading(2)); err == nil || text != "" {
 		t.Errorf("DateTimeTextAs of no reading wrote %q, %v", text, err)
 	}
 	v, _ := datetime.NewOffsetTime(10, 0, 0, 0, 0, true)
-	if got := v.TextAs(datetime.ZReading(2)); got != "10:00:00Z" {
+	if got := timeTextAs(v, datetime.ZReading(2)); got != "10:00:00Z" {
 		t.Errorf("TextAs of no reading wrote %q, want the default", got)
 	}
 }

@@ -2,9 +2,10 @@
 
 `datetime` is a Go package that reads and writes a date, a time with its offset, a date-time, a
 duration and a period, strictly, as [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) and
-[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) have them. It tells a caller why and
-where a text is refused, writes one text for a value, and holds a read of a duration or a period to
-a length and a value to bounds.
+[XML Schema 1.1 Part 2](https://www.w3.org/TR/xmlschema11-2/) have them. Each form has a format,
+which reads a text to a value and writes a value as its one text, under options that hold a read of
+a duration or a period to a length and a value to bounds. It tells a caller why and where a text is
+refused.
 
 Each form is credited to the standard that has it:
 
@@ -30,6 +31,9 @@ https://ltr8.io.
 go get ltr8.io/datetime@v1.0.0
 ```
 
+This README is of `main`, which is not released: it reads and writes by formats, where 1.0.0 has
+functions and parsers. From 1.0.0, below, gives the call on a format for each name of 1.0.0.
+
 ## What the library refuses that the standard admits
 
 - **A leap second.** RFC 3339 section 5.7 admits a second of 60 at the end of a UTC day, and no
@@ -40,7 +44,7 @@ go get ltr8.io/datetime@v1.0.0
   even where the digit past the ninth is 0. A duration's fraction is held to nine digits as well.
 - **A duration of more than 2^63 - 1 nanoseconds either side of zero**, since a `time.Duration`
   holds no more. `-9223372036854775808` nanoseconds is a `time.Duration` and has no text, which
-  `DurationText` refuses.
+  a write refuses.
 - **A period of months outside -2^31 to 2^31 - 1**: a `Period` holds 32 bits.
 - **A year or a month in a duration, and a day, a week or a time part in a period.** A duration
   holds no year or month, whose length is not exact, and a period holds no day. A week stands alone
@@ -54,10 +58,113 @@ The package's name is `datetime`, the last element of its import path:
 import datetime "ltr8.io/datetime"
 ```
 
+A **format** reads a text to a value and writes a value as its text, under the options it was made
+of. There is one for each form: `DateFormat`, `TimeFormat`, `DateTimeFormat`,
+`DurationFormat` and `PeriodFormat`, each used as a pointer. `StandardDate`, `StandardTime`,
+`StandardDateTime`, `StandardDuration` and `StandardPeriod` are the formats of no option, and
+`NewDateFormat` and its like make one of options, or refuse options that admit nothing. A format is
+immutable and keeps nothing of what it reads or writes, so any number of goroutines share one. The
+zero value of a format type is none that a caller made, and panics where it is used, naming its
+constructor; `==` of two formats does not compile, since two made of different options may read
+alike.
+
 A read gives a value and an error, and beside an error the value is the zero one: the zero `Date`,
 `OffsetTime` and `Period`, the zero `time.Time` and the duration 0. A text is a `string`, which
 holds any octets, and an index counts octets. Every text read is ASCII, and the first character
 beyond it is refused where it stands.
+
+### The reads
+
+Each read takes a whole `string`, a range of one, or a range of a `[]byte`:
+
+| Read | Of a text | Of a range of a text | Of a range of octets | Answers |
+|---|---|---|---|---|
+| The value | `Parse(text)` | `ParseRange(text, from, to)` | `ParseBytes(octets, from, to)` | the value and an `error` |
+| Quiet | `TryParse` | `TryParseRange` | `TryParseBytes` | the value and `false` where `Parse` refuses |
+| The text as given | `ParseString` | `ParseStringRange` | `ParseStringBytes` | the text itself, judged as `Parse` judges it, and an `error` |
+| Quiet | `TryParseString` | `TryParseStringRange` | `TryParseStringBytes` | the text and `false` where it refuses |
+| The check | `Valid` | `ValidRange` | `ValidBytes` | whether `Parse` reads it |
+| The count of a duration | `ParseNanoseconds` | `ParseNanosecondsRange` | `ParseNanosecondsBytes` | the `int64` that the `time.Duration` is, and `TryParseNanoseconds` and its two |
+| The count of a period | `ParseMonths` | `ParseMonthsRange` | `ParseMonthsBytes` | the `int32` of months, and `TryParseMonths` and its two |
+| A value function | `ParseDateValue(f, text, value)` | `ParseDateValueRange` | `ParseDateValueBytes` | the caller's value and an `error`, and `TryParseDateValue` and its two; and so for each format |
+
+Every read of one format reads a text exactly where `Parse` does, and refuses it for the same reason
+at the same index. **An index counts bytes from the start of the text given**, and not from `from`:
+a range is read where it lies, so that an index is one into the caller's whole text. A read of
+octets judges them where they are, with no copy. The quiet reads and the checks make no error and
+call no refusal, and allocate nothing. A range out of order or past `len(text)` panics with the
+library's message, before any octet is read, and a range of a `[]byte` is held to its `len` and not
+its `cap`.
+
+```go
+// A range of a larger text is read where it lies, and an index counts from the text's start.
+document := `{"due": "2026-02-30"}`
+_, err := datetime.StandardDate.ParseRange(document, 9, 19)
+fmt.Println(err)
+_, ok := datetime.StandardDate.TryParseBytes([]byte(document), 9, 19)
+fmt.Println(ok)
+// Output:
+// datetime: not a date: a day that the month does not have, at byte 17
+// false
+```
+
+The reads by a value function are functions of the package, since a method of Go 1.26 cannot take a
+type parameter. The function is handed the fields of the value read: a date's year, month and day; a
+time's hour, minute, second, nanosecond, offset in minutes and whether it is the unknown offset
+under the format's reading of `Z`; a date-time's date and then its time; a duration's nanoseconds;
+a period's months. It is called once, after the whole text is judged, and never for a text refused.
+
+```go
+// A value function makes a caller's own value of the fields, once the text is judged.
+type day struct {
+	year         int64
+	month, dayOf int
+}
+d, err := datetime.ParseDateValue(datetime.StandardDate, "2024-02-29",
+	func(year int64, month, dayOf int) day { return day{year, month, dayOf} })
+fmt.Println(d, err)
+out, err := datetime.StandardDate.AppendFields(nil, d.year, d.month, d.dayOf)
+fmt.Println(string(out), err)
+// Output:
+// {2024 2 29} <nil>
+// 2024-02-29 <nil>
+```
+
+### The writes
+
+Each write appends to a `[]byte` and answers the longer slice, or the slice as it was and an error:
+
+| Write | Of | Check |
+|---|---|---|
+| `Append(dst, v)` | the value | `Writable(v)` |
+| `AppendFields(dst, ...)` | a date's, a time's or a date-time's fields, as `NewDate` and `NewOffsetTime` take them | `WritableFields` |
+| `AppendNanoseconds(dst, n)` | a duration's count | `WritableNanoseconds` |
+| `AppendMonths(dst, m)` | a period's count | `WritableMonths` |
+| `AppendString(dst, text)` | a text, as it is | `WritableString`, which is `Valid` |
+
+**A value that a format reads it writes, and one that its read would refuse its write refuses
+alike**, for the same constraint. A write judges a value that the form cannot spell first, then the
+length of the text it would write, then the options in the order a read judges them. The one
+exception is a bound on the text's spelling: a duration or a period read from a text led by zeros
+is written as its one text, which may be shorter than `MinLength`, and the write refuses it for
+that. `ParseString` and `AppendString` keep the text as it was given, and agree under every option.
+Fields that make no value are the caller's fault: `AppendFields` refuses them with a `*RangeError`,
+before anything else is judged and through no refusal. A refused write answers `dst` as it was and
+writes nothing past its length.
+
+```go
+// The text as it was given is read and written as it is, under every option; the value is
+// written as its one text.
+text, err := datetime.StandardDuration.ParseString("P0001DT00H")
+fmt.Println(text, err)
+out, _ := datetime.StandardDuration.AppendString(nil, text)
+d, _ := datetime.StandardDuration.Parse(text)
+again, _ := datetime.StandardDuration.Append(nil, d)
+fmt.Println(string(out), string(again))
+// Output:
+// P0001DT00H <nil>
+// P0001DT00H PT24H
+```
 
 ### A date
 
@@ -69,10 +176,10 @@ no date with a `*RangeError`; `DateOf` is the date of a `time.Time` in its own o
 nothing; `In` is the midnight that begins a date in a location.
 
 ```go
-d, err := datetime.ParseDate("2026-05-17")
+d, err := datetime.StandardDate.Parse("2026-05-17")
 fmt.Println(d.Year(), d.Month(), d.Day(), err)
 
-_, err = datetime.ParseDate("2026-02-30")
+_, err = datetime.StandardDate.Parse("2026-02-30")
 var refusal *datetime.SyntaxError
 if errors.As(err, &refusal) {
 	fmt.Println(refusal.Reason, refusal.Index)
@@ -87,9 +194,9 @@ The standard library has no type for a date: a `time.Time` is an instant.
 The years of a `Date` are -292277022399 to 292277024626, those in which `In` gives a `time.Time`
 whose `Date` method gives the date back and whose order is the date's. Past them the host's own
 fields wrap, and `DateOf` of such a `time.Time` gives what `Date` gives. A year outside 0000 to 9999
-is held and has no text: `Text` refuses it with a `*TextError` of `YEAR`, and `String`, which is for
-printing, writes the year with a sign (`-0001-01-01`, `+10000-01-01`). The text of a date read is
-that of the text.
+is held and has no text: a write refuses it with a `*TextError` of `YEAR`, and `String`, which is
+for printing, writes the year with a sign (`-0001-01-01`, `+10000-01-01`). The text of a date read
+is that of the text.
 
 ### A time with an offset
 
@@ -101,11 +208,11 @@ the order of the time of day at UTC, modulo a day, and calls such pairs level. T
 `00:00:00` at a known offset of 0, which is written `00:00:00+00:00`.
 
 ```go
-t, err := datetime.ParseOffsetTime("10:30:15.25+05:30")
+t, err := datetime.StandardTime.Parse("10:30:15.25+05:30")
 fmt.Println(t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.OffsetMinutes(), err)
 
 // A leap second is refused, which RFC 3339 admits.
-_, err = datetime.ParseOffsetTime("23:59:60Z")
+_, err = datetime.StandardTime.Parse("23:59:60Z")
 fmt.Println(err)
 // Output:
 // 10 30 15 250000000 330 <nil>
@@ -128,17 +235,16 @@ so the two texts read most of them differently, and the reading is an option, `Z
 | `+00:00` | a known 0 | a known 0 |
 | `-00:00` | the unknown offset | the unknown offset |
 
-The zero value of the option is the default, so a caller who sets nothing, and `ParseOffsetTime`
-and `ParseDateTime`, read as RFC 9557 does. The option refuses no text and moves no bound: the
+The zero value of the option is the default, so a caller who sets nothing, and `StandardTime`
+and `StandardDateTime`, read as RFC 9557 does. The option refuses no text and moves no bound: the
 instant, every order and every bound are the same under both. **A `Z` read by this library is the
 unknown offset** by default, and `Z` and `+00:00` are two values.
 
-The writer takes the same option, since a value does not keep it. `String` of an `OffsetTime`,
-`OffsetTime.MarshalText` and `DateTimeText` write under the default; `OffsetTime.TextAs` and
-`DateTimeTextAs` take a `ZReading`. Under the default the unknown offset is written `Z` and a known
-0 is `+00:00`; under `ZReadingRFC3339` a known 0 is written `Z` and the unknown offset `-00:00`. A
-text read and written under one reading says what it said. Pass the parser's reading to the writer:
-a text read under one reading and written under the other changes what it says.
+A format writes by its own reading, since a value does not keep it. `String` of an `OffsetTime`
+and `OffsetTime.MarshalText` write under the default, as the standard formats do. Under the default
+the unknown offset is written `Z` and a known 0 is `+00:00`; under `ZReadingRFC3339` a known 0 is
+written `Z` and the unknown offset `-00:00`. A text read and written by one format says what it
+said: a text read under one reading and written under the other changes what it says.
 
 ### A date-time
 
@@ -165,19 +271,19 @@ offset by `t.In(datetime.UnknownOffset())`. The Go value holds the mark, so no w
 caller which a zero offset is.
 
 ```go
-t, err := datetime.ParseDateTime("1996-12-19T16:39:57-08:00")
+t, err := datetime.StandardDateTime.Parse("1996-12-19T16:39:57-08:00")
 _, offset := t.Zone()
 fmt.Println(t.UTC().Format(time.RFC3339), offset, err)
 
 // Z is the offset that is not known, as RFC 9557 reads it, and +00:00 is a known 0. The
 // location tells them apart.
-z, _ := datetime.ParseDateTime("2026-05-17T10:00:00Z")
-plus, _ := datetime.ParseDateTime("2026-05-17T10:00:00+00:00")
+z, _ := datetime.StandardDateTime.Parse("2026-05-17T10:00:00Z")
+plus, _ := datetime.StandardDateTime.Parse("2026-05-17T10:00:00+00:00")
 fmt.Println(z.Location() == datetime.UnknownOffset(), plus.Location() == datetime.UnknownOffset(),
 	z.Equal(plus))
 
-// RFC 3339 as first published reads Z as a known 0, and a parser takes that reading.
-p, _ := datetime.NewDateTimeParser(datetime.DateTimeOptions{ZReading: datetime.ZReadingRFC3339})
+// RFC 3339 as first published reads Z as a known 0, and a format takes that reading.
+p, _ := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ZReading: datetime.ZReadingRFC3339})
 old, _ := p.Parse("2026-05-17T10:00:00Z")
 fmt.Println(old.Location() == time.UTC)
 // Output:
@@ -186,44 +292,45 @@ fmt.Println(old.Location() == time.UTC)
 // true
 ```
 
-`DateTimeText` writes a `time.Time`, and refuses what the form cannot write instead of writing it as
+`Append` writes a `time.Time`, and refuses what the form cannot write instead of writing it as
 `Format` does: a year outside 0000 to 9999 in the time's own offset, an offset of 24 hours or more,
-and an offset that has seconds, as Monrovia's of 1960 has. `DateTimeTextAs` writes under a reading
-of `Z`.
+and an offset that has seconds, as Monrovia's of 1960 has, each a `*TextError` of its reason. A
+format of `ZReadingRFC3339` writes under that reading of `Z`.
 
 ```go
 t := time.Date(2026, 5, 17, 10, 30, 0, 0, time.FixedZone("", 5*3600+1800))
-text, err := datetime.DateTimeText(t)
-fmt.Println(text, err)
+out, err := datetime.StandardDateTime.Append([]byte("at "), t)
+fmt.Println(string(out), err)
 
 // A year that the form cannot write is refused, and is not written as the host does.
-_, err = datetime.DateTimeText(time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC))
-fmt.Println(err)
+out, err = datetime.StandardDateTime.Append(nil, time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC))
+fmt.Println(len(out), err)
 // Output:
-// 2026-05-17T10:30:00+05:30 <nil>
-// datetime: the year is outside 0000 to 9999, which the form cannot write
+// at 2026-05-17T10:30:00+05:30 <nil>
+// 0 datetime: the year is outside 0000 to 9999, which the form cannot write
 ```
 
 A zero offset is written as the reading of `Z` says:
 
 ```go
 // A Z is the unknown offset, and writes as a Z. +00:00 is a known 0, and writes as +00:00.
-z, _ := datetime.ParseDateTime("2026-05-17T10:00:00Z")
-text, _ := datetime.DateTimeText(z)
-fmt.Println(text)
+z, _ := datetime.StandardDateTime.Parse("2026-05-17T10:00:00Z")
+out, _ := datetime.StandardDateTime.Append(nil, z)
+fmt.Println(string(out))
 
 // Under RFC 3339 as first published, the unknown offset is -00:00 and a known 0 is Z.
-text, _ = datetime.DateTimeTextAs(z, datetime.ZReadingRFC3339)
-fmt.Println(text)
+first, _ := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ZReading: datetime.ZReadingRFC3339})
+out, _ = first.Append(nil, z)
+fmt.Println(string(out))
 
 // A caller's own time.Time in UTC names an offset, and is a known 0.
 now := time.Date(2026, 5, 17, 10, 0, 0, 0, time.UTC)
-text, _ = datetime.DateTimeText(now)
-fmt.Println(text)
+out, _ = datetime.StandardDateTime.Append(nil, now)
+fmt.Println(string(out))
 
 // A bare instant, with no offset to name, is the unknown offset by the location.
-text, _ = datetime.DateTimeText(now.In(datetime.UnknownOffset()))
-fmt.Println(text)
+out, _ = datetime.StandardDateTime.Append(nil, now.In(datetime.UnknownOffset()))
+fmt.Println(string(out))
 // Output:
 // 2026-05-17T10:00:00Z
 // 2026-05-17T10:00:00-00:00
@@ -234,19 +341,19 @@ fmt.Println(text)
 ### A duration
 
 A duration is a `time.Duration`: the text is a number of nanoseconds, with `D` as 24 hours and `W`
-as 7 days, since no calendar is asked. `DurationText` writes hours, minutes and seconds and no day,
+as 7 days, since no calendar is asked. A write is of hours, minutes and seconds and no day,
 so that a consumer reads no day as a calendar day: 3 weeks are `PT504H`. Components that are zero
 are left out, and zero is `PT0S`.
 
 ```go
-d, err := datetime.ParseDuration("P1DT2H3M4.5S")
+d, err := datetime.StandardDuration.Parse("P1DT2H3M4.5S")
 fmt.Println(d, err)
 
-text, _ := datetime.DurationText(90 * time.Minute)
-fmt.Println(text)
+out, _ := datetime.StandardDuration.Append(nil, 90*time.Minute)
+fmt.Println(string(out))
 
 // The year and the month are not a number of nanoseconds, and a period holds them.
-_, err = datetime.ParseDuration("P1Y")
+_, err = datetime.StandardDuration.Parse("P1Y")
 fmt.Println(err)
 // Output:
 // 26h3m4.5s <nil>
@@ -257,10 +364,11 @@ fmt.Println(err)
 ### A period
 
 A `Period` is a number of months, an `int32`: `P1Y6M` is 18. It has `Months`, `Compare`, `String`
-and `NewPeriod`. A year is 12 months and no other length. The zero value is `P0M`.
+and `NewPeriod`, and a format reads and writes its count, an `int32`, as well. A year is 12 months
+and no other length. The zero value is `P0M`.
 
 ```go
-p, err := datetime.ParsePeriod("P1Y6M")
+p, err := datetime.StandardPeriod.Parse("P1Y6M")
 fmt.Println(p.Months(), p, err)
 // Output:
 // 18 P1Y6M <nil>
@@ -309,21 +417,61 @@ refusal; a caller that matches every reason, or every kind, keeps a default arm.
 
 The message of an error says what is wrong and where, and **quotes none of the text**. The error
 holds no text and no value, so it is safe to log, and printing it with `%+v` or `%#v` shows none.
-The Java and TypeScript ports hand a caller the value of a refusal by an option; the Rust, as this
-port, holds none, and this port's error holds nothing but the reason or the option, and a caller who
-wants the value reads the text with no option on the value and asks `Violation` which option it
-breaks. An empty text is `END` at 0, and a duration or a period that is `P` alone is `EMPTY` at 1,
-as is a `PT` that no component follows.
+The library's error holds nothing but the reason or the option, and a caller who wants the value
+reads the text with a format of no option on the value, and asks `Writable` of the format of the
+options, or makes the error of its own (A refusal of the caller's). An empty text is `END` at 0, and
+a duration or a period that is `P` alone is `EMPTY` at 1, as is a `PT` that no component follows.
 
-`ValidDate`, `ValidOffsetTime`, `ValidDateTime`, `ValidDuration` and `ValidPeriod` answer whether a
-text is read, and allocate nothing, for a text refused as for one read.
+`Valid` of a format answers whether a text is read, and allocates nothing, for a text refused as for
+one read.
+
+### A refusal of the caller's
+
+A format's options hold a `ReadRefusal` and a `WriteRefusal`, interfaces whose methods make the
+error a refused read or write returns. Where one is nil a refusal is the library's own error. A
+typed nil pointer in one is no nil interface: it is the caller's value, and its methods are called
+as Go calls those of a nil pointer, so that one that reads its receiver panics in the caller's
+code. A
+method is called only where a read or a write refuses, never by a quiet read or a check, and its
+error is returned as it is; an error answered must not be nil, and a nil one panics, naming the
+method. Each is handed the format that refused and why: a read's methods the very string the read
+was given and the range read, and a read of octets a copy of the array up to the range's end, made
+for the call alone; a write's methods text and never the value, the caller's own string or the text
+the write would have appended. A write's `Length` is handed no text, and its `Unwritable` nothing of
+the value.
+
+| Method | Of | Handed, after the text and the format | The library's own error |
+|---|---|---|---|
+| `Syntax` | every format | the reason and the index | `*SyntaxError` |
+| `Limit` | a time, a date-time, a duration, a period | the limit, its figure and the index | `*LimitError` |
+| `Length` | a duration, a period | the constraint, the count in code points and the bound | `*ConstraintError` with the bound |
+| `FractionDigits` | a time, a date-time, a duration | the figure of `FractionDigits` | `*ConstraintError`, bound -1 |
+| `Bound` | every format | the constraint and the bound, of the value's type, a `MultipleOf` among them | `*ConstraintError`, bound -1 |
+| `Unwritable`, of a write | a date, a date-time, a duration | the `TextReason` | `*TextError` |
+
+A time and a period have no `Unwritable`, since every `OffsetTime` and every `Period` has a text.
+
+```go
+// A caller's refusal is handed the text and makes the error of its own, which may quote it.
+format, err := datetime.NewPeriodFormat(datetime.PeriodOptions{ReadRefusal: logged{}})
+if err != nil {
+	panic(err)
+}
+_, err = format.ParseRange("every=P1D;", 6, 9)
+fmt.Println(err)
+// Output:
+// field "P1D": COMPONENT at 2
+```
+
 
 ### Options, the length of a text and bounds
 
-A parser holds a read to options: `NewDateParser`, `NewOffsetTimeParser`, `NewDateTimeParser`,
-`NewDurationParser` and `NewPeriodParser` make one, or refuse options that admit nothing. An option
-is a pointer, and unset where it is `nil`: a `0` is a number that a caller sets, and `new(64)`
-writes one.
+A format holds a read and a write to options: `NewDateFormat`, `NewTimeFormat`,
+`NewDateTimeFormat`, `NewDurationFormat` and `NewPeriodFormat` make one, or refuse options that
+admit nothing, with a `nil` format beside the error. An option is a pointer, and unset where it is
+`nil`: a `0` is a number that a caller sets, and `new(int64(64))` writes one. A figure is an
+`int64`. Each format answers the options in force by a method of each name, `MaxLength()` of the
+default where it is unset, and `Min()` and its like with a `bool` of whether it is set.
 
 | Option | Formats | Admits |
 |---|---|---|
@@ -339,37 +487,39 @@ The order of a refusal is `FractionDigits`, `Min`, `ExclusiveMin`, `Max`, `Exclu
 date-time by its instant, so that `10:00:00Z` and `11:00:00+01:00` are one bound. A date-time bound
 is a `time.Time`; its monotonic clock reading, which a bound made by `time.Now` holds, is ignored.
 
-**The parser beside an error of options is the zero parser**, which is also what the function of no
-option uses: any value, and 64 code points for a duration or a period. A caller who ignores the
-error has no option at all. A refusal by an option is a `*ConstraintError` whose `Constraint` is
-that option's name, and the parser's `Violation` answers which option a value breaks.
+A refusal by an option is a `*ConstraintError` whose `Constraint` is that option's name, by
+default, and the write of the value refuses it for the same option.
 
 ```go
 earliest, _ := datetime.NewDate(2026, 1, 1)
-parser, err := datetime.NewDateParser(datetime.DateOptions{Min: &earliest})
+format, err := datetime.NewDateFormat(datetime.DateOptions{Min: &earliest})
 if err != nil {
 	panic(err)
 }
-_, err = parser.Parse("2025-12-31")
+_, err = format.Parse("2025-12-31")
 fmt.Println(err)
-d, err := parser.Parse("2026-01-01")
+d, err := format.Parse("2026-01-01")
 fmt.Println(d, err)
+// A value is written where it is read, and a value outside the bounds is refused alike.
+before, _ := datetime.NewDate(2025, 12, 31)
+fmt.Println(format.Writable(d), format.Writable(before))
 // Output:
 // datetime: the value is before Min
 // 2026-01-01 <nil>
+// true false
 ```
 
 ```go
 // The default length is 64 code points. A caller raises it, up to 512, with one option.
 text := "PT" + strings.Repeat("0", 100) + "5S"
-_, err := datetime.ParseDuration(text)
+_, err := datetime.StandardDuration.Parse(text)
 fmt.Println(err)
 
-parser, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(512)})
+wide, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(512))})
 if err != nil {
 	panic(err)
 }
-d, err := parser.Parse(text)
+d, err := wide.Parse(text)
 fmt.Println(d, err)
 // Output:
 // datetime: the text is longer than MaxLength, 64 code points
@@ -395,18 +545,20 @@ read where the text's length in bytes settles it, a text of more than four times
 bytes or of fewer bytes than the least, and read only as far as the count needs between: a text that
 is too long is refused for its length with a `*ConstraintError`, whatever else is wrong with it.
 
-**A writer is not limited.** `DurationText` and `Period.String` write what a value holds, and
-nothing about their length. A date, a time and a date-time are read by their form and their form
-alone, and need no length, since a date is read to its eleventh octet at the most. A time or a
-date-time reads to the end of its fraction, however long (see Cost).
+**A write is held to the length as a read is**: a format writes a duration or a period only where
+its text is within `MinLength` and `MaxLength`, and no value has a text past the default.
+`Period.String` writes what a value holds, and nothing about its length. A date, a time and a
+date-time are read by their form and their form alone, and need no length, since a date is read to
+its eleventh octet at the most. A time or a date-time reads to the end of its fraction, however long
+(see Cost).
 
 ```go
 // A fraction of three digits at the most, to the millisecond.
-parser, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(3)})
+millis, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(3))})
 if err != nil {
 	panic(err)
 }
-fmt.Println(parser.Valid("2026-05-17T10:00:00.123Z"), parser.Valid("2026-05-17T10:00:00.1234Z"))
+fmt.Println(millis.Valid("2026-05-17T10:00:00.123Z"), millis.Valid("2026-05-17T10:00:00.1234Z"))
 // Output:
 // true false
 ```
@@ -417,15 +569,18 @@ fmt.Println(parser.Valid("2026-05-17T10:00:00.123Z"), parser.Valid("2026-05-17T1
 `encoding.TextUnmarshaler`, so `encoding/json` writes one as a string and reads one from a string,
 as a field, an element of a slice and a value of a map. A `Date` is also the key of a map.
 
-- `MarshalText` gives the text. A `Date` with a year outside 0000 to 9999 has none, and is refused
-  with a `*TextError`, so a field that may hold one is a pointer or a `string`.
-- `UnmarshalText` reads exactly as `ParseDate`, `ParseOffsetTime` and `ParsePeriod` do, under the
-  default length. It refuses a text of more than 256 octets, the default's four times, without a
-  read of it, counts one of 65 to 256, copies none and keeps nothing of the octets. A refusal is the
-  same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No period that
-  `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText` reads every
-  one back. A text of more than 64 code points, which a parser with a raised `MaxLength` reads, is
-  one of leading zeros, and a field that may hold one is a `string`.
+- `MarshalText` gives the value's own text, as 1.0.0 did: it takes no format and no option and is
+  held to no length, and it answers what 1.0.0 answered. A `Date` with a year outside 0000 to 9999
+  has none, and is refused with a `*TextError`, as at 1.0.0, so a field that may hold one is a
+  pointer or a `string`. `String` gives the same text, and a year outside them as `Date.String`
+  says.
+- `UnmarshalText` reads exactly as `StandardDate`, `StandardTime` and `StandardPeriod` do, as at
+  1.0.0, under the default length. It refuses a text of more than 256 octets, the default's four
+  times, without a read of it, counts one of 65 to 256, copies none and keeps nothing of the octets.
+  A refusal is the same `*SyntaxError` or `*ConstraintError`, and leaves the receiver as it was. No
+  period that `MarshalText` writes is longer than 14 octets (`-P178956970Y8M`), so `UnmarshalText`
+  reads every one back. A text of more than 64 code points, which a format with a raised `MaxLength`
+  reads, is one of leading zeros, and a field that may hold one is a `string`.
 - A JSON `null` is no text, and `encoding/json` leaves the field as it was without calling it.
 - `encoding/json` turns a lone surrogate, and an octet that is no UTF-8, into U+FFFD before it
   gives the text over, and no text read holds that character, so the read refuses it.
@@ -439,7 +594,7 @@ A `time.Time` and a `time.Duration` have the host's JSON, which is not this libr
 library refuses and refuse what it reads (What the standard library reads). **A `time.Duration` is
 an integer of nanoseconds in `encoding/json` and has no JSON at all in `encoding/json/v2`**, which
 refuses it both ways with "no default representation". A field that holds a duration as text
-is a `string`, and a caller reads it with `ParseDuration`.
+is a `string`, and a caller reads it with `StandardDuration.Parse`.
 
 ```go
 type record struct {
@@ -474,8 +629,8 @@ hold `input` and state no option: the 134 date-times read and the 405 refused, t
   which this library never does. `time.Parse(time.DateOnly, text)` reads the 259 dates and refuses
   the 423.
 - `time.Time.Format(time.RFC3339Nano)` writes `+00:00` as `Z`, in 3 of the 134 date-times read,
-  writes a year outside 0000 to 9999, and writes an offset with seconds, which `DateTimeText`
-  refuses.
+  writes a year outside 0000 to 9999, and writes an offset with seconds, which
+  `StandardDateTime.Append` refuses.
 - `time.ParseDuration` reads `1h30m`, `1.5s` and `5ns` and none of the 84 durations that this
   library reads. It takes 1 of the 528 refused texts, `1h30m`, which the suite holds on purpose.
   `time.Duration.String` writes `1h30m0s`.
@@ -484,7 +639,34 @@ hold `input` and state no option: the 134 date-times read and the 405 refused, t
 - `database/sql`'s `Rows.Scan` takes a text into a `time.Duration` as a decimal number of
   nanoseconds, with a sign and leading zeros, and refuses `PT1H` and `1h30m`; it takes no text into
   a `time.Time`. `Date`, `OffsetTime` and `Period` have no `Scan`, so a caller scans a
-  `string` and gives it to a `Parse`.
+  `string` and gives it to a format's `Parse`.
+
+## From 1.0.0
+
+Against 1.0.0 the functions and the parsers are gone, and each is a call on a format:
+
+| 1.0.0 | Now |
+|---|---|
+| `ParseDate(text)`, `ValidDate(text)` | `StandardDate.Parse(text)`, `StandardDate.Valid(text)` |
+| `ParseOffsetTime`, `ValidOffsetTime` | `StandardTime.Parse`, `StandardTime.Valid` |
+| `ParseDateTime`, `ValidDateTime` | `StandardDateTime.Parse`, `StandardDateTime.Valid` |
+| `ParseDuration`, `ValidDuration` | `StandardDuration.Parse`, `StandardDuration.Valid` |
+| `ParsePeriod`, `ValidPeriod` | `StandardPeriod.Parse`, `StandardPeriod.Valid` |
+| `NewDateParser(o)` and its like, `DateParser` | `NewDateFormat(o)` and its like, `*DateFormat` |
+| `NewOffsetTimeParser(o)`, `OffsetTimeParser` | `NewTimeFormat(o)`, `*TimeFormat`: a format is named for the hub's name of what it reads |
+| `p.Parse(text)`, `p.Valid(text)` of a parser | `f.Parse(text)`, `f.Valid(text)` of a format |
+| `p.Violation(v)` | `f.Writable(v)`, and the constraint of `f.Append(nil, v)`'s `*ConstraintError` |
+| `d.Text()` of a `Date` | `StandardDate.Append(nil, d)` |
+| `t.TextAs(z)` of an `OffsetTime` | `Append` of a format made with `ZReading: z` |
+| `DateTimeText(t)` | `StandardDateTime.Append(nil, t)` |
+| `DateTimeTextAs(t, z)` | `Append` of a format made with `ZReading: z` |
+| `DurationText(d)` | `StandardDuration.Append(nil, d)` |
+| `MinLength: new(8)` of an option | `MinLength: new(int64(8))` |
+
+The parser beside an error of options was the zero one, which admits every value; the format beside
+one is `nil`. `ConstraintError.Bound` is an `int64`. A duration's or a period's write is held to the
+format's length. No answer of a read changed: every text is read or refused as 1.0.0 read or
+refused it, for the same reason at the same index. `CHANGELOG.md` lists each change.
 
 ## Cost
 
@@ -494,23 +676,25 @@ alone.
 
 | Call | Text | Time | Allocations |
 |---|---|---:|---|
-| `ParseDate` | `2026-05-17` | 12 ns | none |
-| `ParseOffsetTime` | `10:30:15.123456789+05:30`, 24 octets | 25 ns | none |
-| `ParseDateTime` | 30 octets, `Z` | 36 ns | none |
-| `ParseDateTime` | 35 octets, `+01:00` | 42 ns | none |
-| `ParseDateTime` | 35 octets, `+05:30`: a location of its own | 77 ns | 160 B, 3 times |
-| `ParseDuration` | `P1DT2H3M4.123456789S` | 29 ns | none |
-| `ParseDuration`, `ParsePeriod` | 64 code points, the most that the default reads | 81 ns | none |
-| `ValidDuration`, `ValidPeriod` | 64 code points, refused at the last | 74 ns | none |
-| `ValidDuration` | a text of 65 to 256 octets of ASCII, past the length: counted in code points | 39 ns | none |
-| `ValidDuration` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 394 ns | none |
-| `ValidDuration` | the same at `MaxLength` 512: 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
-| `ValidDuration` | a text of more than 256 octets, any to 1 MiB, refused unread | 5 ns | none |
-| `ValidOffsetTime` | a fraction of 1 KiB, refused | 0.59 us | none |
-| `ValidOffsetTime`, `ValidDateTime` | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
-| `Date.String` | | 15 ns | 16 B, once |
-| `DateTimeText` | | 40 ns | 48 B, once |
-| `time.Parse(time.RFC3339Nano)` | 35 octets | 100 ns | 160 B, 3 times |
+| `StandardDate.Parse` | `2026-05-17` | 14 ns | none |
+| `StandardTime.Parse` | `10:30:15.123456789+05:30`, 24 octets | 29 ns | none |
+| `StandardDateTime.Parse` | 30 octets, `Z` | 39 ns | none |
+| `StandardDateTime.Parse` | 35 octets, `+01:00` | 46 ns | none |
+| `StandardDateTime.Parse` | 35 octets, `+05:30`: a location of its own | 80 ns | 160 B, 3 times |
+| `StandardDuration.Parse` | `P1DT2H3M4.123456789S` | 32 ns | none |
+| `Parse` of a duration, a period | 64 code points, the most that the default reads | 81 ns | none |
+| `Valid` of a duration, a period | 64 code points, refused at the last | 76 ns | none |
+| `StandardDuration.Valid` | a text of 65 to 256 octets of ASCII, past the length: counted in code points | 40 ns | none |
+| `StandardDuration.Valid` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 396 ns | none |
+| `Valid` of a duration format of `MaxLength` 512 | 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
+| `StandardDuration.Valid` | a text of more than 256 octets, any to 1 MiB, refused unread | 6 ns | none |
+| `StandardTime.Valid` | a fraction of 1 KiB, refused | 0.59 µs | none |
+| `Valid` of a time, a date-time | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
+| `Date.String` | | 14 ns | 16 B, once |
+| `StandardDateTime.Append` | 35 octets, into a buffer with room | 49 ns | none |
+| `StandardDateTime.Append` | 35 octets, to nil | 60 ns | 48 B, once |
+| `StandardDuration.Append` | `PT26H3M4.123456789S`, into a buffer with room | 31 ns | none |
+| `time.Parse(time.RFC3339Nano)` | 35 octets | 96 ns | 160 B, 3 times |
 
 A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where
 its length is past the default and not yet more than four times it. **A time and a
@@ -538,6 +722,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestAFormatIsSharedByGoroutines' .
 GOARCH=386 go test ./...         # where an int has 32 bits; it runs on x86 alone
 ```
 
@@ -553,6 +738,15 @@ are not accepted here: the ports must answer alike, so a change is made by the p
 port at once, from an issue at the hub, which a pull request to one port cannot do. The hub's
 [CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-datetime/blob/main/CONTRIBUTING.md) gives the
 policy in full.
+
+## Origin
+
+This port is written from the hub's documents,
+[`docs/surface.md`](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/surface.md) and
+[`docs/differences.md`](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/differences.md),
+its [conformance suite](https://github.com/ltr8-io/ltr8-datetime/tree/main/conformance/cases), and
+the texts of the standards it reads: RFC 3339 sections 4.3, 5.6 and 5.7 and its Appendix A, RFC
+9557 section 2.2, and XML Schema 1.1 Part 2 sections 3.3.6, 3.4.26 and 3.4.27 and its Appendix E.2.
 
 ## Licence
 

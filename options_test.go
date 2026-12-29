@@ -1,6 +1,7 @@
 package datetime_test
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -10,35 +11,35 @@ import (
 
 func date(t *testing.T, s string) *datetime.Date {
 	t.Helper()
-	d, err := datetime.ParseDate(s)
+	d, err := datetime.StandardDate.Parse(s)
 	must(t, err)
 	return &d
 }
 
 func clock(t *testing.T, s string) *datetime.OffsetTime {
 	t.Helper()
-	o, err := datetime.ParseOffsetTime(s)
+	o, err := datetime.StandardTime.Parse(s)
 	must(t, err)
 	return &o
 }
 
 func instantOf(t *testing.T, s string) *time.Time {
 	t.Helper()
-	v, err := datetime.ParseDateTime(s)
+	v, err := datetime.StandardDateTime.Parse(s)
 	must(t, err)
 	return &v
 }
 
 func span(t *testing.T, s string) *time.Duration {
 	t.Helper()
-	d, err := datetime.ParseDuration(s)
+	d, err := datetime.StandardDuration.Parse(s)
 	must(t, err)
 	return &d
 }
 
 func period(t *testing.T, s string) *datetime.Period {
 	t.Helper()
-	p, err := datetime.ParsePeriod(s)
+	p, err := datetime.StandardPeriod.Parse(s)
 	must(t, err)
 	return &p
 }
@@ -67,173 +68,173 @@ func TestOptions(t *testing.T) {
 	}
 	for _, c := range []tc{
 		{"date, Min and ExclusiveMin", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{Min: d1, ExclusiveMin: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{Min: d1, ExclusiveMin: d1})
 			return err
 		}, minAndExclusive},
 		{"date, Max and ExclusiveMax", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{Max: d1, ExclusiveMax: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{Max: d1, ExclusiveMax: d1})
 			return err
 		}, maxAndExclusive},
 		{"date, Min after Max", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{Min: d2, Max: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{Min: d2, Max: d1})
 			return err
 		}, order},
 		{"date, Min at ExclusiveMax", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{Min: d1, ExclusiveMax: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{Min: d1, ExclusiveMax: d1})
 			return err
 		}, order},
 		{"date, ExclusiveMin at Max", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{ExclusiveMin: d1, Max: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: d1, Max: d1})
 			return err
 		}, order},
 		{"date, ExclusiveMin at ExclusiveMax", func() error {
-			_, err := datetime.NewDateParser(datetime.DateOptions{ExclusiveMin: d1, ExclusiveMax: d1})
+			_, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: d1, ExclusiveMax: d1})
 			return err
 		}, order},
 		{"time, a FractionDigits of -1", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(-1)})
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(-1))})
 			return err
 		}, "datetime: FractionDigits is -1, outside 0 to 9"},
 		{"time, a FractionDigits of 10", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(10)})
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(10))})
 			return err
 		}, "datetime: FractionDigits is 10, outside 0 to 9"},
 		{"time, Min after Max", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Min: t2, Max: t1})
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Min: t2, Max: t1})
 			return err
 		}, order},
 		{"time, Min and Max level and one exclusive, which differ as written", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Min: clock(t, "10:00:00Z"),
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Min: clock(t, "10:00:00Z"),
 				ExclusiveMax: clock(t, "11:00:00+01:00")})
 			return err
 		}, order},
 		{"time, Min and ExclusiveMin", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Min: t1, ExclusiveMin: t1})
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Min: t1, ExclusiveMin: t1})
 			return err
 		}, minAndExclusive},
 		{"time, Max and ExclusiveMax", func() error {
-			_, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Max: t1, ExclusiveMax: t1})
+			_, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Max: t1, ExclusiveMax: t1})
 			return err
 		}, maxAndExclusive},
 		{"date-time, a FractionDigits of 10", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(10)})
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(10))})
 			return err
 		}, "datetime: FractionDigits is 10, outside 0 to 9"},
 		{"date-time, a FractionDigits of -2", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(-2)})
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(-2))})
 			return err
 		}, "datetime: FractionDigits is -2, outside 0 to 9"},
 		{"date-time, Min after Max", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{Min: i2, Max: i1})
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{Min: i2, Max: i1})
 			return err
 		}, order},
 		{"date-time, level bounds in two offsets, one exclusive", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{ExclusiveMin: instantOf(t, "2026-01-01T01:00:00+01:00"),
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ExclusiveMin: instantOf(t, "2026-01-01T01:00:00+01:00"),
 				Max: instantOf(t, "2026-01-01T00:00:00Z")})
 			return err
 		}, order},
 		{"date-time, Min and ExclusiveMin", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{Min: i1, ExclusiveMin: i1})
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{Min: i1, ExclusiveMin: i1})
 			return err
 		}, minAndExclusive},
 		{"date-time, Max and ExclusiveMax", func() error {
-			_, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{Max: i1, ExclusiveMax: i1})
+			_, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{Max: i1, ExclusiveMax: i1})
 			return err
 		}, maxAndExclusive},
 		{"duration, a MinLength of -1", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(-1)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(-1))})
 			return err
 		}, "datetime: MinLength is -1, below 0"},
 		{"duration, a MaxLength of 0", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(0)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(0))})
 			return err
 		}, "datetime: MaxLength is 0, outside 1 to 512"},
 		{"duration, a MaxLength of -1", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(-1)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(-1))})
 			return err
 		}, "datetime: MaxLength is -1, outside 1 to 512"},
 		{"duration, a MaxLength of 513", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(513)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(513))})
 			return err
 		}, "datetime: MaxLength is 513, outside 1 to 512"},
 		{"duration, a MinLength above the MaxLength", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(9), MaxLength: new(8)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(9)), MaxLength: new(int64(8))})
 			return err
 		}, "datetime: MinLength is 9, above the MaxLength, 8"},
 		{"duration, a MinLength above the default MaxLength", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(65)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(65))})
 			return err
 		}, "datetime: MinLength is 65, above the MaxLength, 64"},
 		{"duration, a FractionDigits of 10", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: new(10)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{FractionDigits: new(int64(10))})
 			return err
 		}, "datetime: FractionDigits is 10, outside 0 to 9"},
 		{"duration, a FractionDigits of -1", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: new(-1)})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{FractionDigits: new(int64(-1))})
 			return err
 		}, "datetime: FractionDigits is -1, outside 0 to 9"},
 		{"duration, a MultipleOf of 0", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: &zeroSpan})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MultipleOf: &zeroSpan})
 			return err
 		}, "datetime: MultipleOf is 0 nanoseconds, not above 0"},
 		{"duration, a MultipleOf below 0", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: &negativeSpan})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{MultipleOf: &negativeSpan})
 			return err
 		}, "datetime: MultipleOf is -1000000000 nanoseconds, not above 0"},
 		{"duration, Min after Max", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{Min: s2, Max: s1})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{Min: s2, Max: s1})
 			return err
 		}, order},
 		{"duration, Min and ExclusiveMin", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{Min: s1, ExclusiveMin: s1})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{Min: s1, ExclusiveMin: s1})
 			return err
 		}, minAndExclusive},
 		{"duration, Max and ExclusiveMax", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{Max: s1, ExclusiveMax: s1})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{Max: s1, ExclusiveMax: s1})
 			return err
 		}, maxAndExclusive},
 		{"duration, ExclusiveMin at ExclusiveMax", func() error {
-			_, err := datetime.NewDurationParser(datetime.DurationOptions{ExclusiveMin: s1, ExclusiveMax: s1})
+			_, err := datetime.NewDurationFormat(datetime.DurationOptions{ExclusiveMin: s1, ExclusiveMax: s1})
 			return err
 		}, order},
 		{"period, a MinLength of -1", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(-1)})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(-1))})
 			return err
 		}, "datetime: MinLength is -1, below 0"},
 		{"period, a MaxLength of 513", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(513)})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(513))})
 			return err
 		}, "datetime: MaxLength is 513, outside 1 to 512"},
 		{"period, a MaxLength of 0", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(0)})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(0))})
 			return err
 		}, "datetime: MaxLength is 0, outside 1 to 512"},
 		{"period, a MinLength above the MaxLength", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(100), MaxLength: new(99)})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(100)), MaxLength: new(int64(99))})
 			return err
 		}, "datetime: MinLength is 100, above the MaxLength, 99"},
 		{"period, a MultipleOf of 0 months", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MultipleOf: &zeroPeriod})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MultipleOf: &zeroPeriod})
 			return err
 		}, "datetime: MultipleOf is 0 months, not above 0"},
 		{"period, a MultipleOf below 0 months", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{MultipleOf: &negativePeriod})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MultipleOf: &negativePeriod})
 			return err
 		}, "datetime: MultipleOf is -1 months, not above 0"},
 		{"period, Min after Max", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{Min: p2, Max: p1})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Min: p2, Max: p1})
 			return err
 		}, order},
 		{"period, Min and ExclusiveMin", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{Min: p1, ExclusiveMin: p1})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Min: p1, ExclusiveMin: p1})
 			return err
 		}, minAndExclusive},
 		{"period, Max and ExclusiveMax", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{Max: p1, ExclusiveMax: p1})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Max: p1, ExclusiveMax: p1})
 			return err
 		}, maxAndExclusive},
 		{"period, Min at ExclusiveMax", func() error {
-			_, err := datetime.NewPeriodParser(datetime.PeriodOptions{Min: p1, ExclusiveMax: p1})
+			_, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Min: p1, ExclusiveMax: p1})
 			return err
 		}, order},
 	} {
@@ -270,26 +271,26 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 			}
 		}
 	}
-	dp, err := datetime.NewDateParser(datetime.DateOptions{Min: date(t, "2026-01-01"), Max: date(t, "2026-12-31")})
+	dp, err := datetime.NewDateFormat(datetime.DateOptions{Min: date(t, "2026-01-01"), Max: date(t, "2026-12-31")})
 	must(t, err)
 	check("date min and max", dp.Valid, func(s string) error { _, err := dp.Parse(s); return err }, []read{
 		{"2025-12-31", false, datetime.ConstraintMin}, {"2026-01-01", true, ""}, {"2026-12-31", true, ""},
 		{"2027-01-01", false, datetime.ConstraintMax},
 	})
-	dx, err := datetime.NewDateParser(datetime.DateOptions{ExclusiveMin: date(t, "2026-01-01"), ExclusiveMax: date(t, "2026-01-03")})
+	dx, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: date(t, "2026-01-01"), ExclusiveMax: date(t, "2026-01-03")})
 	must(t, err)
 	check("date exclusive", dx.Valid, func(s string) error { _, err := dx.Parse(s); return err }, []read{
 		{"2026-01-01", false, datetime.ConstraintExclusiveMin}, {"2026-01-02", true, ""},
 		{"2026-01-03", false, datetime.ConstraintExclusiveMax}, {"2026-13-01", false, ""},
 	})
 	// A month of year 0000 and the years beyond the form: the bounds are of the calendar.
-	dz, err := datetime.NewDateParser(datetime.DateOptions{Min: date(t, "0000-02-29")})
+	dz, err := datetime.NewDateFormat(datetime.DateOptions{Min: date(t, "0000-02-29")})
 	must(t, err)
 	check("date year 0000", dz.Valid, func(s string) error { _, err := dz.Parse(s); return err }, []read{
 		{"0000-02-28", false, datetime.ConstraintMin}, {"0000-02-29", true, ""}, {"0000-03-01", true, ""},
 	})
 
-	tp, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(3), Min: clock(t, "09:00:00Z"),
+	tp, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(3)), Min: clock(t, "09:00:00Z"),
 		Max: clock(t, "17:00:00Z")})
 	must(t, err)
 	check("time", tp.Valid, func(s string) error { _, err := tp.Parse(s); return err }, []read{
@@ -301,25 +302,25 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 	})
 	// The order is the time of day at UTC, modulo a day, so a time that an offset carries into
 	// another day is where the offset puts it.
-	wrap, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Max: clock(t, "01:00:00Z")})
+	wrap, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Max: clock(t, "01:00:00Z")})
 	must(t, err)
 	check("time over midnight", wrap.Valid, func(s string) error { _, err := wrap.Parse(s); return err }, []read{
 		{"00:00:00+23:59", true, ""}, {"00:00:00-23:59", false, datetime.ConstraintMax}, {"02:00:00+01:00", true, ""},
 		{"01:00:00Z", true, ""}, {"01:00:00.000000001Z", false, datetime.ConstraintMax},
 	})
-	f0, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(0)})
+	f0, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(0))})
 	must(t, err)
 	check("time, no fraction", f0.Valid, func(s string) error { _, err := f0.Parse(s); return err }, []read{
 		{"12:00:00Z", true, ""}, {"12:00:00.0Z", true, ""}, {"12:00:00.000000000Z", true, ""},
 		{"12:00:00.000000001Z", false, datetime.ConstraintFractionDigits},
 	})
-	f9, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(9)})
+	f9, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(9))})
 	must(t, err)
 	check("time, nine places", f9.Valid, func(s string) error { _, err := f9.Parse(s); return err }, []read{
 		{"12:00:00.123456789Z", true, ""}, {"12:00:00.1234567890Z", false, ""}, // A tenth digit is refused by the read.
 	})
 
-	dtp, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(0),
+	dtp, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(0)),
 		Min: instantOf(t, "0000-01-01T00:00:00Z"), ExclusiveMax: instantOf(t, "9999-12-31T23:59:59Z")})
 	must(t, err)
 	check("date-time", dtp.Valid, func(s string) error { _, err := dtp.Parse(s); return err }, []read{
@@ -329,8 +330,8 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 		{"9999-12-31T23:59:59+00:01", true, ""}, {"2026-01-01T00:00:00.5Z", false, datetime.ConstraintFractionDigits},
 	})
 
-	dup, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(4), MaxLength: new(8),
-		FractionDigits: new(1), Min: span(t, "PT1S"), ExclusiveMax: span(t, "PT1H"), MultipleOf: span(t, "PT0.5S")})
+	dup, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(4)), MaxLength: new(int64(8)),
+		FractionDigits: new(int64(1)), Min: span(t, "PT1S"), ExclusiveMax: span(t, "PT1H"), MultipleOf: span(t, "PT0.5S")})
 	must(t, err)
 	check("duration", dup.Valid, func(s string) error { _, err := dup.Parse(s); return err }, []read{
 		{"PT1S", true, ""}, {"P1D", false, datetime.ConstraintMinLength}, {"PT0S", false, datetime.ConstraintMin},
@@ -343,14 +344,14 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 		{"PT1.00S", true, ""}, {"PT2.05S", false, datetime.ConstraintFractionDigits}, {"PT.5S", false, ""},
 		{"PT0.0S", false, datetime.ConstraintMin},
 	})
-	multiple, err := datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: span(t, "PT5M")})
+	multiple, err := datetime.NewDurationFormat(datetime.DurationOptions{MultipleOf: span(t, "PT5M")})
 	must(t, err)
 	check("duration, a multiple, either sign", multiple.Valid, func(s string) error { _, err := multiple.Parse(s); return err }, []read{
 		{"PT5M", true, ""}, {"-PT5M", true, ""}, {"PT0S", true, ""}, {"-PT10M", true, ""}, {"PT6M", false, datetime.ConstraintMultipleOf},
 		{"-PT6M", false, datetime.ConstraintMultipleOf}, {"PT1S", false, datetime.ConstraintMultipleOf},
 	})
 
-	pp, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(3), MaxLength: new(6),
+	pp, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(3)), MaxLength: new(int64(6)),
 		Min: period(t, "-P1Y"), ExclusiveMax: period(t, "P2Y"), MultipleOf: period(t, "P3M")})
 	must(t, err)
 	check("period", pp.Valid, func(s string) error { _, err := pp.Parse(s); return err }, []read{
@@ -363,74 +364,70 @@ func TestWhatTheOptionsAdmit(t *testing.T) {
 
 // A 0 is a number that a caller sets, and is not the same as a field that is left out.
 func TestAZeroIsSet(t *testing.T) {
-	p, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(0)})
+	p, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(0))})
 	must(t, err)
 	if p.Valid("") || !p.Valid("PT1S") {
 		t.Error("a MinLength of 0 changes the read")
 	}
-	f, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(0)})
+	f, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(0))})
 	must(t, err)
 	if f.Valid("12:00:00.5Z") || !f.Valid("12:00:00Z") {
 		t.Error("a FractionDigits of 0 is taken for none")
 	}
 	zero := datetime.NewPeriod(0)
-	pz, err := datetime.NewPeriodParser(datetime.PeriodOptions{Max: &zero})
+	pz, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Max: &zero})
 	must(t, err)
 	if !pz.Valid("P0M") || pz.Valid("P1M") || !pz.Valid("-P1M") {
 		t.Error("a Max of P0M is taken for none")
 	}
 	midnight := clock(t, "00:00:00Z")
-	tz, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{Max: midnight})
+	tz, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Max: midnight})
 	must(t, err)
 	if !tz.Valid("00:00:00Z") || tz.Valid("00:00:00.1Z") {
 		t.Error("a Max of 00:00:00Z is taken for none")
 	}
 	zeroSpan := time.Duration(0)
-	dz, err := datetime.NewDurationParser(datetime.DurationOptions{Max: &zeroSpan})
+	dz, err := datetime.NewDurationFormat(datetime.DurationOptions{Max: &zeroSpan})
 	must(t, err)
 	if !dz.Valid("PT0S") || dz.Valid("PT1S") || !dz.Valid("-PT1S") {
 		t.Error("a Max of 0 is taken for none")
 	}
 }
 
-// The zero parser admits what the parser of no option does, and is the value beside an error.
-func TestTheParserBesideARefusalIsTheZeroOne(t *testing.T) {
-	d0, err := datetime.NewDateParser(datetime.DateOptions{})
+// A format of no option reads as the standard one does, and the format beside an error is nil.
+func TestTheFormatBesideARefusalIsNil(t *testing.T) {
+	d0, err := datetime.NewDateFormat(datetime.DateOptions{})
 	must(t, err)
-	if d0 != (datetime.DateParser{}) {
-		t.Error("the parser of no option is not the zero one")
-	}
-	if p, err := datetime.NewDateParser(datetime.DateOptions{Min: date(t, "2026-02-01"), Max: date(t, "2026-01-01")}); err == nil ||
-		p != (datetime.DateParser{}) {
-		t.Errorf("the parser beside an error is %v", p)
-	}
-	if p, err := datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: new(3), Min: clock(t, "10:00:00Z"),
-		Max: clock(t, "09:00:00Z")}); err == nil || p != (datetime.OffsetTimeParser{}) {
-		t.Errorf("the parser beside an error is %v", p)
-	}
-	if p, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: new(3), Min: instantOf(t, "2026-02-01T00:00:00Z"),
-		Max: instantOf(t, "2026-01-01T00:00:00Z")}); err == nil || p != (datetime.DateTimeParser{}) {
-		t.Errorf("the parser beside an error is %v", p)
-	}
-	if p, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(512), FractionDigits: new(3),
-		MinLength: new(-1)}); err == nil || p != (datetime.DurationParser{}) {
-		t.Errorf("the parser beside an error is %v", p)
-	}
-	if p, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(512), MinLength: new(600)}); err == nil ||
-		p != (datetime.PeriodParser{}) {
-		t.Errorf("the parser beside an error is %v", p)
-	}
-	// Each zero parser reads as the function does.
-	for _, text := range []string{"2026-01-31", "2026-02-30", ""} {
-		_, e1 := datetime.ParseDate(text)
-		_, e2 := datetime.DateParser{}.Parse(text)
+	for _, text := range []string{"2026-01-31", "2026-02-30", "", "x"} {
+		_, e1 := d0.Parse(text)
+		_, e2 := datetime.StandardDate.Parse(text)
 		if fmt.Sprint(e1) != fmt.Sprint(e2) {
 			t.Errorf("%q: %v, %v", text, e1, e2)
 		}
 	}
+	if p, err := datetime.NewDateFormat(datetime.DateOptions{Min: date(t, "2026-02-01"), Max: date(t, "2026-01-01")}); err == nil ||
+		p != nil {
+		t.Errorf("the format beside an error is %v", p)
+	}
+	if p, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{FractionDigits: new(int64(3)), Min: clock(t, "10:00:00Z"),
+		Max: clock(t, "09:00:00Z")}); err == nil || p != nil {
+		t.Errorf("the format beside an error is %v", p)
+	}
+	if p, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{FractionDigits: new(int64(3)), Min: instantOf(t, "2026-02-01T00:00:00Z"),
+		Max: instantOf(t, "2026-01-01T00:00:00Z")}); err == nil || p != nil {
+		t.Errorf("the format beside an error is %v", p)
+	}
+	if p, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(512)), FractionDigits: new(int64(3)),
+		MinLength: new(int64(-1))}); err == nil || p != nil {
+		t.Errorf("the format beside an error is %v", p)
+	}
+	if p, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(512)), MinLength: new(int64(600))}); err == nil ||
+		p != nil {
+		t.Errorf("the format beside an error is %v", p)
+	}
 	// The default is 64 code points and the upper bound 512, for each.
 	long := "P" + repeat("0", 61) + "1M"
-	if len(long) != 64 || !datetime.ValidPeriod(long) || datetime.ValidPeriod(long+"") && datetime.ValidPeriod("P"+repeat("0", 62)+"1M") {
+	if len(long) != 64 || !datetime.StandardPeriod.Valid(long) || datetime.StandardPeriod.Valid(long+"") && datetime.StandardPeriod.Valid("P"+repeat("0", 62)+"1M") {
 		t.Error("the default length of a period is not 64")
 	}
 }
@@ -450,19 +447,19 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 		unit, tail string
 		valid      func(string) bool
 		parse      func(string) error
-		raise      func(max int) (func(string) bool, func(string) error)
+		raise      func(max int64) (func(string) bool, func(string) error)
 	}{
-		{"S", "5S", datetime.ValidDuration, func(s string) error { _, err := datetime.ParseDuration(s); return err },
-			func(max int) (func(string) bool, func(string) error) {
-				p, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(max)})
+		{"S", "5S", datetime.StandardDuration.Valid, func(s string) error { _, err := datetime.StandardDuration.Parse(s); return err },
+			func(max int64) (func(string) bool, func(string) error) {
+				p, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(max)})
 				if err != nil {
 					t.Fatal(err)
 				}
 				return p.Valid, func(s string) error { _, err := p.Parse(s); return err }
 			}},
-		{"M", "5M", datetime.ValidPeriod, func(s string) error { _, err := datetime.ParsePeriod(s); return err },
-			func(max int) (func(string) bool, func(string) error) {
-				p, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(max)})
+		{"M", "5M", datetime.StandardPeriod.Valid, func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err },
+			func(max int64) (func(string) bool, func(string) error) {
+				p, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(max)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -505,85 +502,45 @@ func TestAMonotonicReadingIsIgnored(t *testing.T) {
 	if now.String() == now.Round(0).String() {
 		t.Fatal("time.Now holds no monotonic reading, and this test asks for one")
 	}
-	atNow, err := datetime.DateTimeText(now)
+	atNow, err := dateTimeText(now)
 	must(t, err)
-	later, err := datetime.DateTimeText(now.Add(time.Second))
+	later, err := dateTimeText(now.Add(time.Second))
 	must(t, err)
-	p, err := datetime.NewDateTimeParser(datetime.DateTimeOptions{Max: &now})
+	p, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{Max: &now})
 	must(t, err)
 	if !p.Valid(atNow) || p.Valid(later) {
 		t.Errorf("a Max of time.Now: %q is %v, %q is %v", atNow, p.Valid(atNow), later, p.Valid(later))
 	}
-	if c, bad := p.Violation(now.Add(time.Second)); !bad || c != datetime.ConstraintMax {
-		t.Errorf("%v, %v", c, bad)
+	var c *datetime.ConstraintError
+	if _, err := p.Append(nil, now.Add(time.Second)); !errors.As(err, &c) || c.Constraint != datetime.ConstraintMax {
+		t.Errorf("%v", err)
 	}
-	if _, bad := p.Violation(now.Add(-time.Hour)); bad {
+	if !p.Writable(now.Add(-time.Hour)) {
 		t.Error("an hour before now is after it")
+	}
+	if bound, _ := p.Max(); bound.String() != now.Round(0).String() {
+		t.Errorf("Max answers %v, with the monotonic reading", bound)
 	}
 }
 
-// A parser keeps none of the caller's pointers: a value that the caller changes afterwards changes
-// no bound, and a parser that is copied reads as the one it was copied from.
+// A format keeps none of the caller's pointers: a value that the caller changes afterwards changes
+// no bound.
 func TestNothingOfTheCallerIsKept(t *testing.T) {
 	d := *date(t, "2026-06-01")
 	later := *date(t, "2026-12-31")
-	p, err := datetime.NewDateParser(datetime.DateOptions{Min: &d, Max: &later})
+	p, err := datetime.NewDateFormat(datetime.DateOptions{Min: &d, Max: &later})
 	must(t, err)
 	d, later = *date(t, "2000-01-01"), *date(t, "2000-01-02")
 	if p.Valid("2000-01-01") || !p.Valid("2026-06-01") || !p.Valid("2026-12-31") || p.Valid("2027-01-01") {
 		t.Error("the bounds followed the caller's values")
 	}
-	min, max := 4, 8
+	min, max := int64(4), int64(8)
 	zero := datetime.NewPeriod(3)
-	pp, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: &min, MaxLength: &max, MultipleOf: &zero})
+	pp, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: &min, MaxLength: &max, MultipleOf: &zero})
 	must(t, err)
 	min, max = 0, 512
 	zero = datetime.NewPeriod(5)
 	if pp.Valid("P3M") || pp.Valid("P"+repeat("0", 8)+"3M") || !pp.Valid("P003M") || pp.Valid("P5M") {
 		t.Error("the options followed the caller's values")
-	}
-	copied := pp
-	if copied != pp || copied.Valid("P006M") != pp.Valid("P006M") {
-		t.Error("a copy of a parser reads otherwise")
-	}
-}
-
-// Two parsers of the same reading are ==, whether an option was left out or given at its default.
-func TestParsersOfTheSameReadingAreEqual(t *testing.T) {
-	must2 := func(p any, err error) any { must(t, err); return p }
-	nine, sixtyFour, zero := new(9), new(64), new(0)
-	span, month := time.Duration(1), datetime.NewPeriod(1)
-	for _, tc := range []struct {
-		name string
-		a, b any
-	}{
-		{"date", must2(datetime.NewDateParser(datetime.DateOptions{})), must2(datetime.NewDateParser(datetime.DateOptions{}))},
-		{"time", must2(datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{})),
-			must2(datetime.NewOffsetTimeParser(datetime.OffsetTimeOptions{FractionDigits: nine}))},
-		{"date-time", must2(datetime.NewDateTimeParser(datetime.DateTimeOptions{})),
-			must2(datetime.NewDateTimeParser(datetime.DateTimeOptions{FractionDigits: nine}))},
-		{"duration digits", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
-			must2(datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: nine}))},
-		{"duration length", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
-			must2(datetime.NewDurationParser(datetime.DurationOptions{MaxLength: sixtyFour}))},
-		{"duration min length", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
-			must2(datetime.NewDurationParser(datetime.DurationOptions{MinLength: zero}))},
-		{"duration multiple", must2(datetime.NewDurationParser(datetime.DurationOptions{})),
-			must2(datetime.NewDurationParser(datetime.DurationOptions{MultipleOf: &span}))},
-		{"period length", must2(datetime.NewPeriodParser(datetime.PeriodOptions{})),
-			must2(datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: sixtyFour}))},
-		{"period multiple", must2(datetime.NewPeriodParser(datetime.PeriodOptions{})),
-			must2(datetime.NewPeriodParser(datetime.PeriodOptions{MultipleOf: &month}))},
-	} {
-		if tc.a != tc.b {
-			t.Errorf("%s: %+v is not %+v", tc.name, tc.a, tc.b)
-		}
-	}
-	// A different reading is not equal.
-	a, _ := datetime.NewDurationParser(datetime.DurationOptions{})
-	b, _ := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(65)})
-	c, _ := datetime.NewDurationParser(datetime.DurationOptions{FractionDigits: new(8)})
-	if a == b || a == c || b == c {
-		t.Error("parsers of different readings are ==")
 	}
 }

@@ -82,24 +82,24 @@ func BenchmarkValid(b *testing.B) {
 		read   func(string) error
 		reason datetime.Reason
 	}{
-		{"date", "2026-05-17", datetime.ValidDate, parseDate, ""},
-		{"date, the day last", "2026-02-30", datetime.ValidDate, parseDate, datetime.ReasonDay},
-		{"time", "10:30:15.123456789+05:30", datetime.ValidOffsetTime, parseTime, ""},
-		{"date-time", "2026-05-17T10:30:15.123456789+05:30", datetime.ValidDateTime, parseDateTime, ""},
-		{"duration", "P1DT2H3M4.123456789S", datetime.ValidDuration, parseDuration, ""},
-		{"duration of 64 code points, a fault last", "PT" + strings.Repeat("0", 60) + "1X", datetime.ValidDuration, parseDuration,
+		{"date", "2026-05-17", datetime.StandardDate.Valid, parseDate, ""},
+		{"date, the day last", "2026-02-30", datetime.StandardDate.Valid, parseDate, datetime.ReasonDay},
+		{"time", "10:30:15.123456789+05:30", datetime.StandardTime.Valid, parseTime, ""},
+		{"date-time", "2026-05-17T10:30:15.123456789+05:30", datetime.StandardDateTime.Valid, parseDateTime, ""},
+		{"duration", "P1DT2H3M4.123456789S", datetime.StandardDuration.Valid, parseDuration, ""},
+		{"duration of 64 code points, a fault last", "PT" + strings.Repeat("0", 60) + "1X", datetime.StandardDuration.Valid, parseDuration,
 			datetime.ReasonDesignator},
-		{"period of 64 code points", "P" + strings.Repeat("0", 61) + "1M", datetime.ValidPeriod, parsePeriod, ""},
-		{"period of 64 code points, a fault last", "P" + strings.Repeat("0", 61) + "1X", datetime.ValidPeriod, parsePeriod,
+		{"period of 64 code points", "P" + strings.Repeat("0", 61) + "1M", datetime.StandardPeriod.Valid, parsePeriod, ""},
+		{"period of 64 code points, a fault last", "P" + strings.Repeat("0", 61) + "1X", datetime.StandardPeriod.Valid, parsePeriod,
 			datetime.ReasonDesignator},
 		// The dearest texts of a time and a date-time: a fraction of any length is walked to its
 		// end,
 		// so a refusal costs as much as the text is long. 1 MiB is the row to read the cost by.
-		{"time, a fraction of 1 KiB", longFraction(1<<10, "Z"), datetime.ValidOffsetTime, parseTime, reasonFractionLength},
-		{"time, a fraction of 1 MiB", longFraction(1<<20, "Z"), datetime.ValidOffsetTime, parseTime, reasonFractionLength},
-		{"time, a fraction of 1 MiB and no offset", longFraction(1<<20, ""), datetime.ValidOffsetTime, parseTime,
+		{"time, a fraction of 1 KiB", longFraction(1<<10, "Z"), datetime.StandardTime.Valid, parseTime, reasonFractionLength},
+		{"time, a fraction of 1 MiB", longFraction(1<<20, "Z"), datetime.StandardTime.Valid, parseTime, reasonFractionLength},
+		{"time, a fraction of 1 MiB and no offset", longFraction(1<<20, ""), datetime.StandardTime.Valid, parseTime,
 			datetime.ReasonEnd},
-		{"date-time, a fraction of 1 MiB", "2026-05-17T" + longFraction(1<<20, "Z"), datetime.ValidDateTime, parseDateTime,
+		{"date-time, a fraction of 1 MiB", "2026-05-17T" + longFraction(1<<20, "Z"), datetime.StandardDateTime.Valid, parseDateTime,
 			reasonFractionLength},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
@@ -123,18 +123,18 @@ func BenchmarkTooLong(b *testing.B) {
 		"PT" + strings.Repeat("0", 1<<20) + "S",
 		wide, // 255 octets, 66 code points: the dearest that is counted
 	} {
-		if _, err := datetime.ParseDuration(text); err == nil {
+		if _, err := datetime.StandardDuration.Parse(text); err == nil {
 			b.Fatal("a text past the default is read")
 		}
 		b.Run(fmt.Sprint(len(text), " octets"), func(b *testing.B) {
 			for b.Loop() {
-				benchSink = datetime.ValidDuration(text)
+				benchSink = datetime.StandardDuration.Valid(text)
 			}
 		})
 	}
 	// At the upper bound the band is as wide as 2,048 octets: 511 characters of four octets and
 	// three more.
-	parser, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(512)})
+	parser, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(512))})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -151,15 +151,13 @@ func BenchmarkTooLong(b *testing.B) {
 
 func BenchmarkWrite(b *testing.B) {
 	d, _ := datetime.NewDate(2026, 5, 17)
-	o, _ := datetime.ParseOffsetTime("10:30:15.123456789+05:30")
-	v, _ := datetime.ParseDateTime("2026-05-17T10:30:15.123456789+05:30")
+	o, _ := datetime.StandardTime.Parse("10:30:15.123456789+05:30")
+	v, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15.123456789+05:30")
 	p := datetime.NewPeriod(18)
 	for name, call := range map[string]func() string{
 		"Date.String":      d.String,
 		"OffsetTime":       o.String,
 		"Period":           p.String,
-		"DateTimeText":     func() string { s, _ := datetime.DateTimeText(v); return s },
-		"DurationText":     func() string { s, _ := datetime.DurationText(26*time.Hour + 3*time.Minute + 4123456789); return s },
 		"Date.MarshalText": func() string { s, _ := d.MarshalText(); return string(s) },
 	} {
 		if call() == "" {
@@ -172,7 +170,28 @@ func BenchmarkWrite(b *testing.B) {
 			}
 		})
 	}
+	// A format appends into a caller's buffer, which a buffer with room takes with no allocation.
+	room := make([]byte, 0, 64)
+	for name, call := range map[string]func() ([]byte, error){
+		"StandardDateTime.Append": func() ([]byte, error) { return datetime.StandardDateTime.Append(room[:0], v) },
+		"StandardDuration.Append": func() ([]byte, error) {
+			return datetime.StandardDuration.Append(room[:0], 26*time.Hour+3*time.Minute+4123456789)
+		},
+		"StandardDateTime.Append to nil": func() ([]byte, error) { return datetime.StandardDateTime.Append(nil, v) },
+	} {
+		if out, err := call(); err != nil || len(out) == 0 {
+			b.Fatal(name, err)
+		}
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				benchBytes, sinkError = call()
+			}
+		})
+	}
 }
+
+var benchBytes []byte
 
 func BenchmarkTheHostsOwn(b *testing.B) {
 	const text = "2026-05-17T10:30:15.123456789+05:30"

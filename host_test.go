@@ -90,7 +90,7 @@ func TestWhatTimeParseReads(t *testing.T) {
 		if _, err := time.Parse(time.RFC3339Nano, text); err != nil {
 			t.Errorf("time.Parse refuses %q: %v", text, err)
 		}
-		if datetime.ValidDateTime(text) {
+		if datetime.StandardDateTime.Valid(text) {
 			t.Errorf("the library reads %q", text)
 		}
 	}
@@ -101,7 +101,7 @@ func TestWhatTimeParseReads(t *testing.T) {
 		if _, err := time.Parse(time.RFC3339Nano, text); err == nil {
 			t.Errorf("time.Parse reads %q", text)
 		}
-		if !datetime.ValidDateTime(text) {
+		if !datetime.StandardDateTime.Valid(text) {
 			t.Errorf("the library refuses %q", text)
 		}
 	}
@@ -125,7 +125,7 @@ func TestWhatTimeParseReads(t *testing.T) {
 	if err != nil || v.Location() != local {
 		t.Errorf("time.Parse gives %v, %v", v.Location(), err)
 	}
-	w, err := datetime.ParseDateTime("2026-01-01T00:00:00+05:30")
+	w, err := datetime.StandardDateTime.Parse("2026-01-01T00:00:00+05:30")
 	if err != nil || w.Location() == local {
 		t.Errorf("the library gives %v, %v", w.Location(), err)
 	}
@@ -136,11 +136,11 @@ func TestWhatFormatWrites(t *testing.T) {
 	accepted, _ := suiteTexts(t, "date-time")
 	differs := 0
 	for _, text := range accepted {
-		v, err := datetime.ParseDateTime(text)
+		v, err := datetime.StandardDateTime.Parse(text)
 		if err != nil {
 			t.Fatal(err)
 		}
-		written, err := datetime.DateTimeText(v)
+		written, err := dateTimeText(v)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +170,7 @@ func TestWhatParseDurationReads(t *testing.T) {
 		if _, err := time.ParseDuration(text); err != nil {
 			t.Errorf("time.ParseDuration refuses %q: %v", text, err)
 		}
-		if datetime.ValidDuration(text) {
+		if datetime.StandardDuration.Valid(text) {
 			t.Errorf("the library reads %q", text)
 		}
 	}
@@ -178,7 +178,7 @@ func TestWhatParseDurationReads(t *testing.T) {
 	if d.String() != "1h30m0s" {
 		t.Errorf("%q", d.String())
 	}
-	if text, _ := datetime.DurationText(d); text != "PT1H30M" {
+	if text, _ := durationText(d); text != "PT1H30M" {
 		t.Errorf("%q", text)
 	}
 }
@@ -201,7 +201,7 @@ func TestWhatTheHostsJSONReadsAndWrites(t *testing.T) {
 			t.Errorf("UnmarshalJSON refuses %q", text)
 		}
 	}
-	v, _ := datetime.ParseDateTime("2026-01-01T00:00:00-00:00")
+	v, _ := datetime.StandardDateTime.Parse("2026-01-01T00:00:00-00:00")
 	out, err := json.Marshal(v)
 	if err != nil || string(out) != `"2026-01-01T00:00:00Z"` {
 		t.Errorf("%s, %v", out, err)
@@ -227,15 +227,15 @@ func TestWhatTheHostsJSONReadsAndWrites(t *testing.T) {
 // == of two time.Time compares the pointer of the location, which the README says to leave to
 // Equal.
 func TestEqualityOfTimes(t *testing.T) {
-	a, _ := datetime.ParseDateTime("2026-01-01T00:00:00+05:45")
-	b, _ := datetime.ParseDateTime("2026-01-01T00:00:00+05:45")
-	c, _ := datetime.ParseDateTime("2026-01-01T00:00:00+01:00")
-	d, _ := datetime.ParseDateTime("2026-01-01T00:00:00+01:00")
+	a, _ := datetime.StandardDateTime.Parse("2026-01-01T00:00:00+05:45")
+	b, _ := datetime.StandardDateTime.Parse("2026-01-01T00:00:00+05:45")
+	c, _ := datetime.StandardDateTime.Parse("2026-01-01T00:00:00+01:00")
+	d, _ := datetime.StandardDateTime.Parse("2026-01-01T00:00:00+01:00")
 	if a == b || !a.Equal(b) || c != d || !c.Equal(d) {
 		t.Error("== of the same text read twice: false for +05:45, true for +01:00; Equal true for both")
 	}
-	z, _ := datetime.ParseDateTime("2026-01-01T01:00:00Z")
-	e, _ := datetime.ParseDateTime("2026-01-01T02:00:00+01:00")
+	z, _ := datetime.StandardDateTime.Parse("2026-01-01T01:00:00Z")
+	e, _ := datetime.StandardDateTime.Parse("2026-01-01T02:00:00+01:00")
 	if z == e || !z.Equal(e) {
 		t.Error("one instant in two offsets is == or not Equal")
 	}
@@ -349,7 +349,7 @@ func TestWhatRowsScanReads(t *testing.T) {
 	if err := scan(t, "2026-02-30", &s); err != nil || s != "2026-02-30" {
 		t.Errorf("%q, %v", s, err)
 	}
-	if _, err := datetime.ParseDate(s); err == nil {
+	if _, err := datetime.StandardDate.Parse(s); err == nil {
 		t.Error("the text of a string is no date")
 	}
 }

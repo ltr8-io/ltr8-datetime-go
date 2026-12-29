@@ -1,13 +1,18 @@
 # ltr8-datetime-go - dates, times and durations
 
 A Go package, `datetime`, that reads RFC 3339's full-date, full-time and date-time and XML Schema
-1.1 Part 2's dayTimeDuration and yearMonthDuration, strictly, writes one text for each, and holds a
-read of a duration or a period to a length and every value to bounds.
+1.1 Part 2's dayTimeDuration and yearMonthDuration, strictly, and writes one text for each, by a
+format of each form, which holds a read and a write of a duration or a period to a length and every
+value to bounds.
 
 `calendar.go` is the civil calendar in 64 bits. `scan.go` judges a text by the contract's order and
-answers a reason and an index, and allocates nothing. `date.go`, `offsettime.go`, `period.go`,
-`datetime.go` and `duration.go` hold the values and the reads, `write.go` the texts, `parser.go` the
-options and the parsers, and `errors.go` the refusals. It has one dependency, ltr8-unicode-units,
+answers a reason and an index, and allocates nothing. `date.go`, `offsettime.go`, `period.go`
+and `datetime.go` hold the values, `write.go` the texts, `options.go` what the formats share,
+`dateformat.go`, `timeformat.go`, `datetimeformat.go`, `durationformat.go` and
+`periodformat.go` each format's options, refusals and writes, and `errors.go` the library's own
+refusals. `reads.go` is the fifteen reads of each format and its value functions, written by a
+script that is not kept here: a read of one format is the read of another but for its names, and
+an edit of one is made to each. It has one dependency, ltr8-unicode-units,
 which counts a length in code points: a text is a `string`, and the package never hands a read to
 the host's `time.Parse`, `time.ParseDuration` or `Format` (`README.md`, What the standard library
 reads).
@@ -53,6 +58,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestAFormatIsSharedByGoroutines' .    # one format, many goroutines
 GOARCH=386 go test ./...           # where an int has 32 bits; it runs on x86 alone
 ```
 
@@ -136,17 +142,22 @@ port of the project is ready, and with a patch when it is ready itself.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 20 of a lone surrogate, the 4 values of
-  a duration past 2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the
-  types cannot hold (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE`
-  and `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
+- **Every case of the hub's suite runs and passes**, but the 1,451 of a count of seconds, which this
+  port has no format of yet, the 20 others of a lone surrogate, the 4 values of a duration past
+  2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the types cannot hold
+  (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE`, `MONTHS_RANGE` and
+  `epoch_seconds`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
   `TestDurationText`, and the texts that read past either range are cases that run. It has `octets`
-  and runs those 488, the 8 of a year that the form cannot write, and the 7 that state an option
-  below 0. The counts are asserted, by family, by format and in all, and against the hub's README;
-  the suite is at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and
-  `hubDirectory` never skips (`TestAMissingSuiteFails`); what is skipped is what a declaration
-  marks (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows
-  nothing of dates, so that another port copies it.
+  and runs those 488 of the five formats, the 8 of a year that the form cannot write, and the 7 that
+  state an option below 0. Each case is asked of every read in its three forms, a range in a larger
+  text beyond ASCII and the octets among them, of the format of its options and, where it has none,
+  of the standard one; of `AppendString`; and an accepted value of every write of the writer of its
+  reading and of the format of its options, into a destination with a byte before and room after,
+  which a refused write leaves as it was. The counts are asserted, by family, by format and in all,
+  and against the hub's README; the suite is at its pin (`TestTheSuiteIsAtItsPin`); a suite that is
+  not there fails, and `hubDirectory` never skips (`TestAMissingSuiteFails`); what is skipped is
+  what a declaration marks (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's
+  suite and knows nothing of dates, so that another port copies it.
 - **The reader fails what is wrong**: a planted wrong answer of each member a case can state, a
   refused text planted as accepted for each format, and each fault of the suite's shape, fail it
   through the function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
@@ -177,33 +188,47 @@ Each is easy to break silently; the test that holds it is named.
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
 - **The default is 64 code points and the upper bound 512**, for a duration and a period, and one
   code point more is refused (`TestTheDefaultAndTheUpperBound`). A `MinLength` alone raises no
-  maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`). An option given at its default
-  is stored as unset, so two parsers of the same reading are `==`
-  (`TestParsersOfTheSameReadingAreEqual`).
-- **Options that admit nothing make no parser**, each message compared whole and each rule broken
-  alone. The parser beside the error is the zero one (`TestOptions`,
-  `TestTheParserBesideARefusalIsTheZeroOne`). A parser keeps none of the caller's pointers
-  (`TestNothingOfTheCallerIsKept`) and compares a bound by its wall clock
-  (`TestAMonotonicReadingIsIgnored`). What the options admit, and the order of a refusal, is in
-  `TestWhatTheOptionsAdmit`.
+  maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`). Each accessor answers the
+  option in force, so a format made of them reads alike (`TestTheAccessorsAnswerTheOptions`).
+- **Options that admit nothing make no format**, each message compared whole and each rule broken
+  alone. The format beside the error is nil (`TestOptions`, `TestTheFormatBesideARefusalIsNil`). A
+  format keeps none of the caller's pointers (`TestNothingOfTheCallerIsKept`) and compares a bound
+  by its wall clock (`TestAMonotonicReadingIsIgnored`). The zero format panics, naming its
+  constructor, and `==` of two does not compile (`TestTheZeroFormatPanics`); a range out of order
+  or past `len(text)` panics with the library's message before any octet is read, a range of a
+  `[]byte` within its `cap` and past its `len` among them, of every octet entry point, and an index
+  counts from the start of the text (`TestARangeOutOfTheTextPanics`,
+  `TestARangePastLenPanicsThoughWithinCap`).
+- **A caller's refusal is handed what the shape says, and its error is returned as it is**: a read's
+  the very text and the range, a read of octets a copy of the array to the range's end, a write's
+  text and never the value, a write's `Length` no text and `Unwritable` nothing of the value; one
+  that answers nil panics (`TestAReadRefusalIsHandedTheTextAndTheFormat`,
+  `TestAWriteRefusalIsHandedTextAndNotTheValue`, `TestARefusalThatAnswersNilPanics`). A refusal
+  that is a typed nil pointer is the caller's, and is called as Go calls one
+  (`TestARefusalOfATypedNilPointerIsCalled`).
+- **What a format reads it writes, and `ParseString` and `AppendString` agree under every option**;
+  a length is the one bound that refuses the write of a value read (`TestHub`,
+  `TestAStringIsWrittenAsItIsRead`). A serializer binds each host type to one read and one write by
+  signature alone (`tie/tie_test.go`, `TestAFieldBindsByShape`,
+  `TestACallersTypeBindsThroughTheValueFunction`). What the options admit, and the order of a
+  refusal, is in `TestWhatTheOptionsAdmit`.
 - **`UnknownOffset` is a function that answers one `*time.Location`, known by its pointer**, so no
   caller assigns to it. Each `time.Time` method that keeps it or loses it is run
   (`TestTheUnknownOffsetAndWhatTheHostDoesWithIt`, `TestTheKindOfEachName`). Each read gives the
   location its offset makes (`TestTheLocationOfEachRead`).
 - **A `Z` is the unknown offset by default, and the reading is an option** (`ZReading`, of the
-  parsers of a time and a date-time, and the argument of `OffsetTime.TextAs` and `DateTimeTextAs`),
-  as the hub's contract has it (ltr8-io/ltr8-datetime#24). `Z`, `z` and `-00:00` are the unknown
-  offset and `+00:00` a known 0 under `ZReadingRFC9557`, the zero value; under `ZReadingRFC3339` `Z`
-  is a known 0. A `ZReading` that is neither is refused by the constructors of the parsers and by
-  `DateTimeTextAs` (`TestAZReadingThatIsNeitherIsRefused`,
-  `TestAZReadingThatIsNeitherIsRefusedByTheWriter`, `TestZReadingNames`). Each spelling is read
-  under each reading and the plain functions read the default (`TestEachReadingOfEachSpelling`); the
-  reading moves no bound and no refusal (`TestTheReadingMovesNoBoundAndNoRefusal`). The plain
-  writers write under the default, and a writer that takes the reading writes under either
-  (`TestThePlainWritersWriteUnderRFC9557`), and a text read and written under one reading gives back
-  its meaning (`TestARoundTripUnderEachReading`). A `time.Time` is the unknown offset by its
-  location alone, so no writer asks the caller what a zero offset is
-  (`TestTheConstructionRuleOfAHostValue`, `TestNewOffsetTimeTakesTheMark`).
+  formats of a time and a date-time, which read and write by it), as the hub's contract has it
+  (ltr8-io/ltr8-datetime#24). `Z`, `z` and `-00:00` are the unknown offset and `+00:00` a known 0
+  under `ZReadingRFC9557`, the zero value; under `ZReadingRFC3339` `Z` is a known 0. A `ZReading`
+  that is neither is refused by the constructors of the formats
+  (`TestAZReadingThatIsNeitherIsRefused`, `TestAZReadingThatIsNeitherIsRefusedByTheWriter`,
+  `TestZReadingNames`). Each spelling is read under each reading and the standard formats read the
+  default (`TestEachReadingOfEachSpelling`); the reading moves no bound and no refusal
+  (`TestTheReadingMovesNoBoundAndNoRefusal`). The standard formats write under the default, and a
+  format of either reading writes under it (`TestThePlainWritersWriteUnderRFC9557`), and a text read
+  and written under one reading gives back its meaning (`TestARoundTripUnderEachReading`). A
+  `time.Time` is the unknown offset by its location alone, so no writer asks the caller what a zero
+  offset is (`TestTheConstructionRuleOfAHostValue`, `TestNewOffsetTimeTakesTheMark`).
 - **A value is immutable and holds none of the text it was read from**, the zero value is a value,
   and `==` compares what was written (`TestValuesAreImmutableAndHashAlike`, `TestTheZeroValues`,
   `TestTheTypesHaveNoExportedField`, `TestTheSizeOfAValue`). The order is `Compare`
@@ -219,8 +244,24 @@ Each is easy to break silently; the test that holds it is named.
   `TestTwoDateTimesFurtherApartThan64BitsOfNanoseconds`).
 - **A `time.Time` is written only where the form can write it**: a year, an offset of 24 hours or
   more and an offset of seconds are each refused with a reason, at both ends of the range, and
-  `-2^63` nanoseconds has no text (`TestDateTimeText`, `TestDateTimeTextOfNow`, `TestDurationText`,
-  `TestString`).
+  `-2^63` nanoseconds has no text, refused for `MAGNITUDE` before any length (`TestDateTimeText`,
+  `TestDateTimeTextOfNow`, `TestDurationText`, `TestString`, `TestMagnitudeComesBeforeTheLengths`).
+  Each `Writable…` admits exactly what its `Append…` writes under `MinLength` and `MaxLength`
+  (`TestEachWritableAgreesWithItsWrite`). A writer's reason comes before every option
+  (`TestAWritersReasonComesBeforeTheOptions`). A text read whose value's own text breaks a length
+  is read, its write refused for that length, and written by the format with the length lifted
+  (`TestASpellingOutOfBoundsIsWrittenWhenLifted`).
+- **What a caller hands a write is not trusted.** Every write and check of the five formats, of a
+  zero value, the extremes of each host type, a `time.Time` of any offset, fields that make no
+  value and a text that is no UTF-8, neither panics nor writes where its check says it does not; a
+  refused write answers `dst` as given, its length, contents and array, and writes nothing past its
+  length; what is written keeps what `dst` held and reads back as the value; and so of generated
+  values on both sides of every judgement (`TestAWriteOfAnyValueNeverPanics`,
+  `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets keeps no reference into the array
+  (`TestAReadOfOctetsKeepsNoReference`). An index counts the octets of the whole text, past a
+  character beyond U+FFFF and an octet that is no UTF-8 before the range
+  (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers what
+  one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
 - **`MarshalText` and `UnmarshalText` are the JSON of a `Date`, an `OffsetTime` and a `Period`**:
   the text; an error for a year that has none; a read to the default length, judged before the
   octets are copied; the receiver left as it was by a refusal; nothing kept of the octets; and
@@ -233,10 +274,12 @@ Each is easy to break silently; the test that holds it is named.
   places, and refuses a `time.Duration` (`TestJSONV2`, `TestJSONV2OfTheHostsTypes`).
 - **A read allocates only what it answers.** `Valid` allocates nothing, with the bytes counted
   beside the calls, for a text of each reason and each constraint (`TestValidAllocatesNothing`,
-  `TestValidOfAParserAllocatesNothing`); a read allocates nothing but the location of an offset
-  that is not a whole hour from -12 to +14, and a refusal its error (`TestWhatAReadAllocates`,
-  `TestTheBytesOfAnOddOffset`). No array of a function is large enough to be `//go:noinline`: the
-  largest, a buffer of 40 octets, is on the stack.
+  `TestValidOfAParserAllocatesNothing`), and nor does a check of a write, of a value, its fields,
+  fields that make none, or a text (`TestAWriteCheckAllocatesNothing`); a read allocates nothing
+  but the location of an offset that is not a whole hour from -12 to +14, and a refusal its error;
+  a write into a destination with room allocates nothing, and one to nil once
+  (`TestWhatAReadAllocates`, `TestTheBytesOfAnOddOffset`). No array of a function is large enough
+  to be `//go:noinline`: the largest, a buffer of 40 octets, is on the stack.
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
   `TestConstraintMessages`). A refusal is the `*SyntaxError`, `*ConstraintError`, `*TextError` or
   `*RangeError` itself, never wrapped (`TestErrorsAreFoundByType`).
@@ -249,10 +292,13 @@ Each is easy to break silently; the test that holds it is named.
   `TestWhatParseDurationReads`, `TestWhatTheHostsJSONReadsAndWrites`, `TestEqualityOfTimes`,
   `TestWhatRowsScanReads`).
 - **What is written is read again** (`TestWhatIsWrittenIsReadAgain`, `FuzzRead`).
-- **The public surface is what `docs/surface.md` lists, and each name is documented**
-  (`TestThePublicSurface`), by kind as well (`TestTheKindOfEachName`). **The one dependency is
+- **The public surface is the list in `surface_test.go`, and each name is documented**
+  (`TestThePublicSurface`), by kind as well (`TestTheKindOfEachName`). The hub's `docs/surface.md`
+  lists 1.0.0's names, and a change to the surface is a change to it too. **The one dependency is
   ltr8-unicode-units** (`TestNoDependency`).
-- **The README's examples are the example tests** (`TestReadmeExamplesAreRun`).
+- **The README's examples are the example tests** (`TestReadmeExamplesAreRun`). Its Origin names
+  the hub's documents, its suite and the standards, and no other port
+  (`TestTheOriginNamesTheHubAndNoPort`).
 - **No literal control character, and no prose line past 100 columns**
   (`TestNoLiteralControlCharacters`, `TestLinesAreWithin100Columns`). Every test that this file
   names exists (`TestEveryTestThatClaudeMdNamesExists`).

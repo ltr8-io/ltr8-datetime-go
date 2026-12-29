@@ -181,7 +181,8 @@ func (e *LimitError) Error() string {
 	return "datetime: a " + name + " past a limit: " + what + ", at byte " + strconv.Itoa(e.Index)
 }
 
-// A ParserError is a refusal of a read of any of the five formats: a [*SyntaxError], a
+// A ParserError is the library's own refusal of a read of any of the five formats, or of a write
+// that a read would refuse too: a [*SyntaxError], a
 // [*ConstraintError] or a [*LimitError], and no other type implements it. The refusal of writing a
 // value, a [*TextError], and of making one from fields, a [*RangeError], are none. A caller finds
 // any with errors.As and a pointer to a ParserError. A later version may add a kind of refusal, so
@@ -214,7 +215,7 @@ func refuse(reason Reason, index int, what string, negative bool) error {
 }
 
 // A Constraint is an option that a text or a value breaks. Its text is the name of the option's
-// field in the options of the parser. A later version may add one, so a switch over a Constraint
+// field in the options of the format. A later version may add one, so a switch over a Constraint
 // has a default.
 type Constraint string
 
@@ -240,22 +241,22 @@ const (
 	ConstraintMultipleOf Constraint = "MultipleOf"
 )
 
-// A ConstraintError is the refusal of a text, or of a value read from one, by an option. The
-// refusal of a length is of the text, judged before the text is read as a duration or a period, so
-// the text may be of the format or not. A text of more than four times the maximum in octets, or of
-// fewer octets than the least, is refused unread, and one between is counted in code points. The
-// error holds nothing of the text and no value, so it is safe to log: a caller who wants the value
-// that an option refused reads the text with no option on the value, and asks the parser's
-// Violation which option it breaks.
+// A ConstraintError is the refusal of a text, or of a value read from one or to be written, by an
+// option. The refusal of a length is of the text, judged before the text is read as a duration or a
+// period, so the text may be of the format or not. A text of more than four times the maximum in
+// octets, or of fewer octets than the least, is refused unread, and one between is counted in code
+// points. The error holds nothing of the text and no value, so it is safe to log: a caller who
+// wants the value that an option refused reads the text with a format of no option on the value,
+// or makes the format's refusal its own.
 type ConstraintError struct {
 	// Constraint is the option that is broken.
 	Constraint Constraint
 
 	// Bound is the MinLength or the MaxLength, in code points, that a text broke, which is the
-	// caller's own argument or the default, and -1 for any other option. It is the option's figure
+	// caller's own option or the default, and -1 for any other option. It is the option's figure
 	// and nothing of the text. A caller that builds the error sets Bound, since Go's zero value is
 	// 0, and -1 means none.
-	Bound int
+	Bound int64
 }
 
 // Error names the option that is broken.
@@ -364,7 +365,7 @@ func (e *RangeError) Error() string {
 func (e *ConstraintError) lengthMessage(than, option string) string {
 	message := "datetime: the text is " + than + " than " + option
 	if e.Bound >= 0 {
-		message += ", " + strconv.Itoa(e.Bound) + " code points"
+		message += ", " + strconv.FormatInt(e.Bound, 10) + " code points"
 	}
 	return message
 }

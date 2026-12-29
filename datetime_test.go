@@ -22,7 +22,7 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 	if u.String() != "-00:00" {
 		t.Errorf("the name of the location is %q", u.String())
 	}
-	got, err := datetime.ParseDateTime("2026-05-17T10:30:15.25-00:00")
+	got, err := datetime.StandardDateTime.Parse("2026-05-17T10:30:15.25-00:00")
 	must(t, err)
 	if got.Location() != u {
 		t.Fatal("a text of -00:00 is read at another location")
@@ -30,8 +30,8 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 	if _, offset := got.Zone(); offset != 0 {
 		t.Errorf("the offset is %d", offset)
 	}
-	zulu, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25Z")
-	known, _ := datetime.ParseDateTime("2026-05-17T10:30:15.25+00:00")
+	zulu, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15.25Z")
+	known, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15.25+00:00")
 	if zulu.Location() != u || known.Location() != time.UTC {
 		t.Error("under the default, Z is not the unknown offset or +00:00 is not time.UTC")
 	}
@@ -109,8 +109,8 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 	}
 	// The text of the library writes it: Z under the default, and -00:00 under rfc3339.
 	for name, v := range keeps {
-		text, err := datetime.DateTimeText(v)
-		as3339, err3339 := datetime.DateTimeTextAs(v, datetime.ZReadingRFC3339)
+		text, err := dateTimeText(v)
+		as3339, err3339 := dateTimeTextAs(v, datetime.ZReadingRFC3339)
 		if err != nil || err3339 != nil || !strings.HasSuffix(text, "Z") || !strings.HasSuffix(as3339, "-00:00") {
 			t.Errorf("%s: %q, %q, %v, %v", name, text, as3339, err, err3339)
 		}
@@ -120,15 +120,15 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 		if _, offset := v.Zone(); offset != 0 {
 			continue // The machine's own zone is not a zero offset.
 		}
-		text, err := datetime.DateTimeText(v)
-		as3339, err3339 := datetime.DateTimeTextAs(v, datetime.ZReadingRFC3339)
+		text, err := dateTimeText(v)
+		as3339, err3339 := dateTimeTextAs(v, datetime.ZReadingRFC3339)
 		if err != nil || err3339 != nil || !strings.HasSuffix(text, "+00:00") || !strings.HasSuffix(as3339, "Z") {
 			t.Errorf("%s: %q, %q, %v, %v", name, text, as3339, err, err3339)
 		}
 	}
 	// A location of the same name and offset that this package did not give is no such location.
 	other := time.Date(2026, 5, 17, 10, 30, 15, 250_000_000, time.FixedZone("-00:00", 0))
-	if text, _ := datetime.DateTimeText(other); text != "2026-05-17T10:30:15.25+00:00" {
+	if text, _ := dateTimeText(other); text != "2026-05-17T10:30:15.25+00:00" {
 		t.Errorf("a location of the name -00:00 is %q", text)
 	}
 }
@@ -137,28 +137,28 @@ func TestTheUnknownOffsetAndWhatTheHostDoesWithIt(t *testing.T) {
 // Two hosts reads of one text have the one location for UnknownOffset, and for time.UTC, but the
 // zone of an offset that is not a whole hour from -12 to +14 is a new one each time.
 func TestTheLocationOfEachRead(t *testing.T) {
-	a, _ := datetime.ParseDateTime("2026-05-17T10:30:15+01:00")
-	b, _ := datetime.ParseDateTime("2026-05-17T10:30:15+01:00")
+	a, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+01:00")
+	b, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+01:00")
 	if a != b {
 		t.Error("== of one text read twice is false for +01:00, whose zone FixedZone shares")
 	}
-	c, _ := datetime.ParseDateTime("2026-05-17T10:30:15+05:45")
-	d, _ := datetime.ParseDateTime("2026-05-17T10:30:15+05:45")
+	c, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+05:45")
+	d, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+05:45")
 	if c == d || !c.Equal(d) {
 		t.Error("== of one text read twice is true for +05:45, or Equal is false")
 	}
-	e, _ := datetime.ParseDateTime("2026-05-17T10:30:15+15:00")
-	f, _ := datetime.ParseDateTime("2026-05-17T10:30:15+15:00")
+	e, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+15:00")
+	f, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+15:00")
 	if e == f {
 		t.Error("== of +15:00 read twice is true, which is past the hours that FixedZone shares")
 	}
 	for _, text := range []string{"2026-05-17T10:30:15Z", "2026-05-17T10:30:15z", "2026-05-17T10:30:15-00:00"} {
-		v, _ := datetime.ParseDateTime(text)
+		v, _ := datetime.StandardDateTime.Parse(text)
 		if v.Location() != datetime.UnknownOffset() {
 			t.Errorf("%s is at %v", text, v.Location())
 		}
 	}
-	if v, _ := datetime.ParseDateTime("2026-05-17T10:30:15+00:00"); v.Location() != time.UTC {
+	if v, _ := datetime.StandardDateTime.Parse("2026-05-17T10:30:15+00:00"); v.Location() != time.UTC {
 		t.Errorf("+00:00 is at %v", v.Location())
 	}
 	// No read gives time.Local, though the machine's own offset is the one that time.Parse would
@@ -170,7 +170,7 @@ func TestTheLocationOfEachRead(t *testing.T) {
 			sign, off = '-', -off
 		}
 		text := "2026-05-17T10:30:15" + string(sign) + twoDigits(off/3600) + ":" + twoDigits(off%3600/60)
-		if v, err := datetime.ParseDateTime(text); err == nil && v.Location() == time.Local {
+		if v, err := datetime.StandardDateTime.Parse(text); err == nil && v.Location() == time.Local {
 			t.Errorf("%s is read at time.Local", text)
 		}
 	}
@@ -217,7 +217,7 @@ func TestDateTimeText(t *testing.T) {
 		{"a year that wraps in 32 bits to 2026", time.Unix(2026*31556952+int64(1<<32)*31556952, 0).UTC(), "", datetime.TextReasonYear},
 		{"a year of 2^32 more than 0000, which an int of 32 bits wraps", time.Unix(1<<32*31556952+2026*31556952, 0).UTC(), "", datetime.TextReasonYear},
 	} {
-		text, err := datetime.DateTimeText(tc.t)
+		text, err := dateTimeText(tc.t)
 		if tc.reason == "" {
 			if err != nil || text != tc.want {
 				t.Errorf("%s: %q, %v, want %q", tc.name, text, err, tc.want)
@@ -254,9 +254,9 @@ func TestDateTimeTextOfNow(t *testing.T) {
 	if now.Round(0) == now {
 		t.Skip("this platform gives no monotonic clock reading")
 	}
-	a, err := datetime.DateTimeText(now)
+	a, err := dateTimeText(now)
 	must(t, err)
-	b, err := datetime.DateTimeText(now.Round(0))
+	b, err := dateTimeText(now.Round(0))
 	must(t, err)
 	if a != b {
 		t.Errorf("%s and %s", a, b)
@@ -274,7 +274,7 @@ func TestDurationText(t *testing.T) {
 		{time.Hour + 30*time.Second, "PT1H30S"}, {100*time.Hour + 1, "PT100H0.000000001S"},
 		{1500 * time.Millisecond, "PT1.5S"}, {-1500 * time.Millisecond, "-PT1.5S"}, {time.Minute, "PT1M"},
 	} {
-		got, err := datetime.DurationText(tc.d)
+		got, err := durationText(tc.d)
 		if err != nil || got != tc.want {
 			t.Errorf("%d: %q, %v, want %q", int64(tc.d), got, err, tc.want)
 		}
@@ -285,18 +285,18 @@ func TestDurationText(t *testing.T) {
 	if -min != min || min.Abs() != math.MaxInt64 {
 		t.Errorf("the host: -min is %d and Abs is %d", int64(-min), int64(min.Abs()))
 	}
-	got, err := datetime.DurationText(min)
+	got, err := durationText(min)
 	refusal, ok := err.(*datetime.TextError)
 	if !ok || refusal.Reason != datetime.TextReasonMagnitude || got != "" {
 		t.Errorf("%q, %v", got, err)
 	}
 	// The value just inside, which is read and written, is the one that a read can give.
-	back, err := datetime.ParseDuration("-PT2562047H47M16.854775807S")
+	back, err := datetime.StandardDuration.Parse("-PT2562047H47M16.854775807S")
 	if err != nil || back != min+1 {
 		t.Errorf("%d, %v", int64(back), err)
 	}
 	// And the one past it is refused by a read, for its magnitude.
-	if _, err := datetime.ParseDuration("-PT2562047H47M16.854775808S"); err == nil {
+	if _, err := datetime.StandardDuration.Parse("-PT2562047H47M16.854775808S"); err == nil {
 		t.Error("-2^63 nanoseconds is read")
 	}
 }

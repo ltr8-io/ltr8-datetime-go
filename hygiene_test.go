@@ -94,7 +94,11 @@ func TestEveryTestThatClaudeMdNamesExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range matches {
+	tie, err := filepath.Glob(filepath.Join("tie", "*_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range append(matches, tie...) {
 		raw, err := os.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -122,3 +126,28 @@ func TestEveryTestThatClaudeMdNamesExists(t *testing.T) {
 
 // unnamed are the tests that hold no invariant of their own: the reader's, and this one.
 var unnamed = []string{"TestTextValues", "TestEveryTestThatClaudeMdNamesExists"}
+
+// The README's Origin names what the port is written from: the hub's documents, its suite and the
+// standards' texts, and no other port, in any language.
+func TestTheOriginNamesTheHubAndNoPort(t *testing.T) {
+	raw, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, origin, found := strings.Cut(string(raw), "\n## Origin\n")
+	if !found {
+		t.Fatal("the README has no Origin")
+	}
+	origin, _, _ = strings.Cut(origin, "\n## ")
+	origin = strings.Join(strings.Fields(origin), " ")
+	for _, named := range []string{"docs/surface.md", "docs/differences.md", "conformance/cases",
+		"RFC 3339", "RFC 9557", "XML Schema 1.1 Part 2"} {
+		if !strings.Contains(origin, named) {
+			t.Errorf("the Origin does not name %s", named)
+		}
+	}
+	port := regexp.MustCompile(`(?i)java|typescript|python|rust|ltr8-datetime-|tson`)
+	if m := port.FindString(origin); m != "" {
+		t.Errorf("the Origin names %q", m)
+	}
+}

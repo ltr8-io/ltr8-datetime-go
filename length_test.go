@@ -18,9 +18,9 @@ func pointsOf(unit string, points, n int) string {
 // at it is read, and refused for its form; one over it is refused for its length, whatever its form
 // is. The strings are held to a parser of a maximum of 8, the octets to the default, 64.
 func TestTheLengthIsInCodePoints(t *testing.T) {
-	du, err := datetime.NewDurationParser(datetime.DurationOptions{MaxLength: new(8)})
+	du, err := datetime.NewDurationFormat(datetime.DurationOptions{MaxLength: new(int64(8))})
 	must(t, err)
-	pe, err := datetime.NewPeriodParser(datetime.PeriodOptions{MaxLength: new(8)})
+	pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MaxLength: new(int64(8))})
 	must(t, err)
 	for _, tc := range []struct {
 		name   string
@@ -51,15 +51,15 @@ func TestTheLengthIsInCodePoints(t *testing.T) {
 				long := pointsOf(tc.unit, tc.points, n.points+56)
 				var p datetime.Period
 				checkRefusal(t, tc.name+" octets", n.points+56, n.over, p.UnmarshalText([]byte(long)))
-				_, err := datetime.ParseDuration(long)
+				_, err := datetime.StandardDuration.Parse(long)
 				checkRefusal(t, tc.name+" default", n.points+56, n.over, err)
-				_, err = datetime.ParsePeriod(long)
+				_, err = datetime.StandardPeriod.Parse(long)
 				checkRefusal(t, tc.name+" default period", n.points+56, n.over, err)
 			}
 		})
 	}
 	// A least counts code points too: three of four octets are fewer than four.
-	least, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(4)})
+	least, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(4))})
 	must(t, err)
 	for _, text := range []string{"\U0001f600\U0001f600\U0001f600", "\xed\xa0\x80", "€€€"} {
 		_, err := least.Parse(text)
@@ -146,9 +146,9 @@ func TestTheIndependentCountOfCodePoints(t *testing.T) {
 // A refusal for a length says which limit, and the limit in code points, which is the caller's own
 // argument or the default. It holds nothing of the text, whatever the text is.
 func TestALengthRefusalStatesTheUnitAndTheLimit(t *testing.T) {
-	du, err := datetime.NewDurationParser(datetime.DurationOptions{MinLength: new(5), MaxLength: new(8)})
+	du, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(5)), MaxLength: new(int64(8))})
 	must(t, err)
-	pe, err := datetime.NewPeriodParser(datetime.PeriodOptions{MinLength: new(12)})
+	pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(12))})
 	must(t, err)
 	for _, tc := range []struct {
 		name string
@@ -161,9 +161,9 @@ func TestALengthRefusalStatesTheUnitAndTheLimit(t *testing.T) {
 			"datetime: the text is shorter than MinLength, 5 code points"},
 		{"a text under a least, a period", parseErr(pe.Parse("P1M")),
 			"datetime: the text is shorter than MinLength, 12 code points"},
-		{"the default", parseErr(datetime.ParseDuration(strings.Repeat("\xed\xa0\x80", 22))),
+		{"the default", parseErr(datetime.StandardDuration.Parse(strings.Repeat("\xed\xa0\x80", 22))),
 			"datetime: the text is longer than MaxLength, 64 code points"},
-		{"the default, a period", parseErr(datetime.ParsePeriod(strings.Repeat("x", 65))),
+		{"the default, a period", parseErr(datetime.StandardPeriod.Parse(strings.Repeat("x", 65))),
 			"datetime: the text is longer than MaxLength, 64 code points"},
 	} {
 		if tc.err == nil || tc.err.Error() != tc.want {

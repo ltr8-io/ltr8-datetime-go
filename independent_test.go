@@ -179,7 +179,7 @@ func readPeriod(s string) (string, bool) {
 }
 
 func ourDate(s string) (string, bool) {
-	d, err := datetime.ParseDate(s)
+	d, err := datetime.StandardDate.Parse(s)
 	if err != nil {
 		return "", false
 	}
@@ -187,7 +187,7 @@ func ourDate(s string) (string, bool) {
 }
 
 func ourTime(s string) (string, bool) {
-	o, err := datetime.ParseOffsetTime(s)
+	o, err := datetime.StandardTime.Parse(s)
 	if err != nil {
 		return "", false
 	}
@@ -195,7 +195,7 @@ func ourTime(s string) (string, bool) {
 }
 
 func ourDateTime(s string) (string, bool) {
-	v, err := datetime.ParseDateTime(s)
+	v, err := datetime.StandardDateTime.Parse(s)
 	if err != nil {
 		return "", false
 	}
@@ -205,7 +205,7 @@ func ourDateTime(s string) (string, bool) {
 }
 
 func ourDuration(s string) (string, bool) {
-	d, err := datetime.ParseDuration(s)
+	d, err := datetime.StandardDuration.Parse(s)
 	if err != nil {
 		return "", false
 	}
@@ -213,7 +213,7 @@ func ourDuration(s string) (string, bool) {
 }
 
 func ourPeriod(s string) (string, bool) {
-	p, err := datetime.ParsePeriod(s)
+	p, err := datetime.StandardPeriod.Parse(s)
 	if err != nil {
 		return "", false
 	}
@@ -272,7 +272,7 @@ func TestEveryDate(t *testing.T) {
 		for month := range 14 {
 			for day := range 33 {
 				text := fmt.Sprintf("%04d-%02d-%02d", year, month, day)
-				if ok := datetime.ValidDate(text); ok {
+				if ok := datetime.StandardDate.Valid(text); ok {
 					read++
 				}
 				if month >= 1 && month <= 12 && day >= 1 && day <= daysOfMonth(year, month) {
@@ -297,7 +297,7 @@ func TestEveryTime(t *testing.T) {
 		for m := range 100 {
 			for s := range 100 {
 				text := fmt.Sprintf("%02d:%02d:%02dZ", h, m, s)
-				if datetime.ValidOffsetTime(text) {
+				if datetime.StandardTime.Valid(text) {
 					read++
 				}
 				if h == 0 || h == 23 || m == 59 || s == 59 || s == 60 {
@@ -310,7 +310,7 @@ func TestEveryTime(t *testing.T) {
 		for h := range 100 {
 			for m := range 100 {
 				text := fmt.Sprintf("12:00:00%c%02d:%02d", sign, h, m)
-				if datetime.ValidOffsetTime(text) {
+				if datetime.StandardTime.Valid(text) {
 					offsets++
 				}
 				agree(t, "time", ourTime, readTime, text)
@@ -406,22 +406,22 @@ func TestWhatIsWrittenIsReadAgain(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		back, err := datetime.ParseDate(d.String())
+		back, err := datetime.StandardDate.Parse(d.String())
 		if err != nil || back != d {
 			t.Errorf("%v, %v, %v", d, back, err)
 		}
 		nanos := time.Duration(rng.Int64()) - time.Duration(rng.Int64())
-		text, err := datetime.DurationText(nanos)
+		text, err := durationText(nanos)
 		if err != nil {
 			continue
 		}
-		again, err := datetime.ParseDuration(text)
+		again, err := datetime.StandardDuration.Parse(text)
 		if err != nil || again != nanos {
 			t.Errorf("%d: %q, %d, %v", nanos, text, again, err)
 		}
 		months := int32(rng.Uint32())
 		p := datetime.NewPeriod(months)
-		backP, err := datetime.ParsePeriod(p.String())
+		backP, err := datetime.StandardPeriod.Parse(p.String())
 		if err != nil || backP != p {
 			t.Errorf("%v, %v, %v", p, backP, err)
 		}
