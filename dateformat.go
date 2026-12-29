@@ -193,8 +193,8 @@ func (f *DateFormat) Append(dst []byte, d Date) ([]byte, error) {
 // before anything else is judged and through no refusal; then the write is judged as Append judges
 // it. A refused write answers dst unchanged.
 func (f *DateFormat) AppendFields(dst []byte, year int64, month, day int) ([]byte, error) {
-	if err := dateFieldsFault(year, month, day); err != nil {
-		return dst, err
+	if field := dateFieldFault(year, month, day); field != "" {
+		return dst, &RangeError{Field: field}
 	}
 	if j := f.judgeValue(year, month, day); !j.ok() {
 		return dst, f.refuseValue(j, year, month, day)
@@ -227,7 +227,7 @@ func (f *DateFormat) Writable(d Date) bool { return f.judgeValue(d.year, d.Month
 // WritableFields reports whether [DateFormat.AppendFields] writes the fields.
 func (f *DateFormat) WritableFields(year int64, month, day int) bool {
 	f.check()
-	return dateFieldsFault(year, month, day) == nil && f.judgeValue(year, month, day).ok()
+	return dateFieldFault(year, month, day) == "" && f.judgeValue(year, month, day).ok()
 }
 
 // WritableString reports whether [DateFormat.AppendString] writes text, which is where

@@ -31,30 +31,31 @@ type OffsetTime struct {
 // be 0; it is the caller's to say for an offset of 0, and no default is chosen. A field that is
 // outside what it can be is refused with a [*RangeError] that names the first of them.
 func NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) (OffsetTime, error) {
-	if err := timeFieldsFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset); err != nil {
-		return OffsetTime{}, err
+	if field := timeFieldFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset); field != "" {
+		return OffsetTime{}, &RangeError{Field: field}
 	}
 	return OffsetTime{hour: uint8(hour), minute: uint8(minute), second: uint8(second),
 		nanosecond: uint32(nanosecond), offset: int16(offsetMinutes), unknown: unknownOffset}, nil
 }
 
-// timeFieldsFault is the first field of a time that is outside what it can be, or none.
-func timeFieldsFault(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) error {
+// timeFieldFault is the first field of a time that is outside what it can be, or "" where none
+// is. It makes no error, so that a check of a write that asks it allocates nothing.
+func timeFieldFault(hour, minute, second, nanosecond, offsetMinutes int, unknownOffset bool) Field {
 	switch {
 	case hour < 0 || hour > 23:
-		return &RangeError{Field: FieldHour}
+		return FieldHour
 	case minute < 0 || minute > 59:
-		return &RangeError{Field: FieldMinute}
+		return FieldMinute
 	case second < 0 || second > 59:
-		return &RangeError{Field: FieldSecond}
+		return FieldSecond
 	case nanosecond < 0 || nanosecond > 999_999_999:
-		return &RangeError{Field: FieldNanosecond}
+		return FieldNanosecond
 	case offsetMinutes < -1439 || offsetMinutes > 1439:
-		return &RangeError{Field: FieldOffsetMinutes}
+		return FieldOffsetMinutes
 	case unknownOffset && offsetMinutes != 0:
-		return &RangeError{Field: FieldUnknownOffset}
+		return FieldUnknownOffset
 	}
-	return nil
+	return ""
 }
 
 // Hour is the hour, 0 to 23.

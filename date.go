@@ -35,23 +35,24 @@ type Date struct {
 // proleptic Gregorian one, whose year 0 is a leap year. Fields that make no date are refused with a
 // [*RangeError] that names the first of them.
 func NewDate(year int64, month, day int) (Date, error) {
-	if err := dateFieldsFault(year, month, day); err != nil {
-		return Date{}, err
+	if field := dateFieldFault(year, month, day); field != "" {
+		return Date{}, &RangeError{Field: field}
 	}
 	return Date{year: year, month: uint8(month - 1), day: uint8(day - 1)}, nil
 }
 
-// dateFieldsFault is the first field of a date that is outside what it can be, or none.
-func dateFieldsFault(year int64, month, day int) error {
+// dateFieldFault is the first field of a date that is outside what it can be, or "" where none
+// is. It makes no error, so that a check of a write that asks it allocates nothing.
+func dateFieldFault(year int64, month, day int) Field {
 	switch {
 	case year < minYear || year > maxYear:
-		return &RangeError{Field: FieldYear}
+		return FieldYear
 	case month < 1 || month > 12:
-		return &RangeError{Field: FieldMonth}
+		return FieldMonth
 	case day < 1 || day > daysIn(year, month):
-		return &RangeError{Field: FieldDay}
+		return FieldDay
 	}
-	return nil
+	return ""
 }
 
 // DateOf is the date of a time.Time in its own offset, which is not the date at UTC. It is the

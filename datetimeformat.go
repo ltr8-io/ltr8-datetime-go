@@ -287,20 +287,22 @@ func (f *DateTimeFormat) Append(dst []byte, t time.Time) ([]byte, error) {
 func (f *DateTimeFormat) AppendFields(dst []byte, year int64, month, day, hour, minute, second, nanosecond,
 	offsetMinutes int, unknownOffset bool) ([]byte, error) {
 	f.check()
-	if err := dateTimeFieldsFault(year, month, day, hour, minute, second, nanosecond, offsetMinutes,
-		unknownOffset); err != nil {
-		return dst, err
+	if field := dateTimeFieldFault(year, month, day, hour, minute, second, nanosecond, offsetMinutes,
+		unknownOffset); field != "" {
+		return dst, &RangeError{Field: field}
 	}
 	return f.appendCivil(dst, civil{year, month, day, hour, minute, second, nanosecond, offsetMinutes * 60,
 		unknownOffset})
 }
 
-func dateTimeFieldsFault(year int64, month, day, hour, minute, second, nanosecond, offsetMinutes int,
-	unknownOffset bool) error {
-	if err := dateFieldsFault(year, month, day); err != nil {
-		return err
+// dateTimeFieldFault is the first field of a date-time that is outside what it can be, or "" where
+// none is.
+func dateTimeFieldFault(year int64, month, day, hour, minute, second, nanosecond, offsetMinutes int,
+	unknownOffset bool) Field {
+	if field := dateFieldFault(year, month, day); field != "" {
+		return field
 	}
-	return timeFieldsFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset)
+	return timeFieldFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset)
 }
 
 // AppendString appends text as it is to dst, where [DateTimeFormat.ParseString] reads it, and
@@ -324,8 +326,8 @@ func (f *DateTimeFormat) Writable(t time.Time) bool {
 func (f *DateTimeFormat) WritableFields(year int64, month, day, hour, minute, second, nanosecond,
 	offsetMinutes int, unknownOffset bool) bool {
 	f.check()
-	return dateTimeFieldsFault(year, month, day, hour, minute, second, nanosecond, offsetMinutes,
-		unknownOffset) == nil && f.judgeCivil(civil{year, month, day, hour, minute, second, nanosecond,
+	return dateTimeFieldFault(year, month, day, hour, minute, second, nanosecond, offsetMinutes,
+		unknownOffset) == "" && f.judgeCivil(civil{year, month, day, hour, minute, second, nanosecond,
 		offsetMinutes * 60, unknownOffset}).ok()
 }
 
