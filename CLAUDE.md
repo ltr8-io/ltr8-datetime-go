@@ -58,6 +58,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestAFormatIsSharedByGoroutines' .    # one format, many goroutines
 GOARCH=386 go test ./...           # where an int has 32 bits; it runs on x86 alone
 ```
 
@@ -202,7 +203,9 @@ Each is easy to break silently; the test that holds it is named.
   the very text and the range, a read of octets a copy of the array to the range's end, a write's
   text and never the value, a write's `Length` no text and `Unwritable` nothing of the value; one
   that answers nil panics (`TestAReadRefusalIsHandedTheTextAndTheFormat`,
-  `TestAWriteRefusalIsHandedTextAndNotTheValue`, `TestARefusalThatAnswersNilPanics`).
+  `TestAWriteRefusalIsHandedTextAndNotTheValue`, `TestARefusalThatAnswersNilPanics`). A refusal
+  that is a typed nil pointer is the caller's, and is called as Go calls one
+  (`TestARefusalOfATypedNilPointerIsCalled`).
 - **What a format reads it writes, and `ParseString` and `AppendString` agree under every option**;
   a length is the one bound that refuses the write of a value read (`TestHub`,
   `TestAStringIsWrittenAsItIsRead`). A serializer binds each host type to one read and one write by

@@ -25,9 +25,11 @@ type PeriodOptions struct {
 	MultipleOf *Period
 	// ReadRefusal makes the error that a refused read returns. Where it is nil a read returns the
 	// library's own, a [*SyntaxError], a [*LimitError] or a [*ConstraintError].
+	// A typed nil pointer is set, and its methods are called as Go calls those of a nil pointer.
 	ReadRefusal PeriodReadRefusal
 	// WriteRefusal makes the error that a refused write returns. Where it is nil a write returns
 	// the library's own, of the same types.
+	// A typed nil pointer is set, and its methods are called as Go calls those of a nil pointer.
 	WriteRefusal PeriodWriteRefusal
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"go/ast"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -476,6 +477,71 @@ func TestARefusalThatAnswersNilPanics(t *testing.T) {
 		}
 	}()
 	_, _ = f.Parse("x")
+	t.Error("no panic")
+}
+
+// A refusal of the caller's that is a typed nil pointer is set, and is called as Go calls a method
+// of a nil pointer: one that does not read its receiver answers its error, and one that does panics
+// in the caller's code, with Go's own error and not the library's.
+type nilPointerRefusal struct{ reads bool }
+
+func (r *nilPointerRefusal) Syntax(string, int, int, *datetime.DateFormat, datetime.Reason, int) error {
+	if r == nil {
+		return errors.New("the caller's, of a nil pointer")
+	}
+	return errors.New("the caller's")
+}
+
+func (r *nilPointerRefusal) Bound(string, int, int, *datetime.DateFormat, datetime.Constraint, datetime.Date) error {
+	if r.reads {
+		return nil
+	}
+	return errors.New("the caller's")
+}
+
+type nilPointerWriteRefusal struct{}
+
+func (*nilPointerWriteRefusal) Syntax(string, *datetime.DateFormat, datetime.Reason, int) error {
+	return errors.New("the caller's write, of a nil pointer")
+}
+
+func (*nilPointerWriteRefusal) Bound(string, *datetime.DateFormat, datetime.Constraint, datetime.Date) error {
+	return errors.New("the caller's write, of a nil pointer")
+}
+
+func (*nilPointerWriteRefusal) Unwritable(*datetime.DateFormat, datetime.TextReason) error {
+	return errors.New("the caller's write, of a nil pointer")
+}
+
+func TestARefusalOfATypedNilPointerIsCalled(t *testing.T) {
+	var read *nilPointerRefusal
+	var write *nilPointerWriteRefusal
+	date := func(year int64) datetime.Date {
+		d, err := datetime.NewDate(year, 1, 1)
+		must(t, err)
+		return d
+	}
+	f, err := datetime.NewDateFormat(datetime.DateOptions{Max: new(date(2000)),
+		ReadRefusal: read, WriteRefusal: write})
+	must(t, err)
+	if _, err := f.Parse("x"); err == nil || err.Error() != "the caller's, of a nil pointer" {
+		t.Errorf("a read refused as syntax: %v", err)
+	}
+	if _, err := f.Append(nil, date(9999)); err == nil ||
+		err.Error() != "the caller's write, of a nil pointer" {
+		t.Errorf("a write refused for its bound: %v", err)
+	}
+	if _, err := f.Append(nil, date(10000)); err == nil ||
+		err.Error() != "the caller's write, of a nil pointer" {
+		t.Errorf("a write refused for its year: %v", err)
+	}
+	defer func() {
+		r := recover()
+		if _, ok := r.(runtime.Error); !ok {
+			t.Errorf("recovered %v, want Go's runtime error", r)
+		}
+	}()
+	_, _ = f.Parse("2026-01-01")
 	t.Error("no panic")
 }
 
