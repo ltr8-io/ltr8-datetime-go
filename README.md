@@ -505,6 +505,9 @@ one read.
 
 A format's options hold a `ReadRefusal` and a `WriteRefusal`, interfaces whose methods make the
 error a refused read or write returns. Where one is nil a refusal is the library's own error. A
+typed nil pointer in one is no nil interface: it is the caller's value, and its methods are called
+as Go calls those of a nil pointer, so that one that reads its receiver panics in the caller's
+code. A
 method is called only where a read or a write refuses, never by a quiet read or a check, and its
 error is returned as it is; an error answered must not be nil, and a nil one panics, naming the
 method. Each is handed the format that refused and why: a read's methods the very string the read
@@ -815,6 +818,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestAFormatIsSharedByGoroutines' .
 GOARCH=386 go test ./...         # where an int has 32 bits; it runs on x86 alone
 ```
 
