@@ -163,9 +163,13 @@ Each is easy to break silently; the test that holds it is named.
   and into a full one. The line states every figure (`TestTheLineStatesEveryFigure`). The figures
   are those a count of the case files makes (`TestTheFiguresAreCountedFromTheCases`), and a run is
   held to them exactly (`TestTheFiguresOfTheAdapterAreHeld`). The suite is at its pin, and a
-  checkout at another commit or of none is a fault, never a skip
-  (`TestACheckoutAtAnotherCommitOrNoneIsAFault`, `TestTheEnvironmentNamesACheckoutHeldToThePin`,
-  `TestTheScriptFetchesThePin`, `TestNoTestIsSkipped`). An allowed difference is judged both ways
+  checkout at another commit or of none is a fault, never a skip; a git checkout is held by its
+  HEAD and its status (`TestACheckoutAtAnotherCommitOrNoneIsAFault`,
+  `TestAGitCheckoutIsHeldByItsCommitAndItsStatus`, `TestTheEnvironmentNamesACheckoutHeldToThePin`,
+  `TestTheScriptFetchesThePin`, `TestNoTestIsSkipped`). The shared `TestMain` refuses a `-run` or
+  a `-skip` that leaves out `TestTheSuitePasses`, and `-short`, so that one test is run beside it,
+  as `go test -run 'TestTheSuitePasses|TestName' ./hubsuite/`
+  (`TestASelectionThatLeavesOutTheSuiteIsRefused`). An allowed difference is judged both ways
   (`TestAnAllowedDifferenceIsJudgedBothWays`).
 - **The reader fails what is wrong.** Each plant of the hub's own tool, of an answer, of a layout
   and of a write, fails it by the hold its note names (`TestEachPlantOfTheHubFailsByItsHold`), and
@@ -184,7 +188,13 @@ Each is easy to break silently; the test that holds it is named.
   `TestAMadeUpCheckoutAtAnotherCommitIsAFault`, `TestAMadeUpDifferenceIsHeldBothWays`,
   `TestEachExportIsAskedOrSetAside`, `TestWhatIsNotHeldIsListed`,
   `TestARefusalOfAnotherPackageIsAFault`, `TestTheSurroundingsOfARangeAreHeld`,
-  `TestAQuestionTheShapeDoesNotAskIsAFault`, `TestEachArgumentTheShapeNamesIsHanded`).
+  `TestAQuestionTheShapeDoesNotAskIsAFault`, `TestEachArgumentTheShapeNamesIsHanded`,
+  `TestAWriteThatIsAFunctionIsNamedForIt`, `TestARefusalThatWrapsIsHeldToWhatTheAdapterStates`,
+  `TestACaseSkippedByTwoDeclarationsIsCountedOnce`,
+  `TestAnAnswerPlantedOnASkippedCaseIsPlantedAgain`, `TestTheFormsOfAReadAreHeld`,
+  `TestABoundHandedIsHeldThoughTheAdapterReadsItNot`, `TestTheFigureOfAnOptionIsHeld`,
+  `TestContinuesAreHeldToCharactersTheFormatReads`, `TestAWriteWithNoSpellingIsListed`,
+  `TestAFigureOfNoNameAskedIsAFault`, `TestOctetsAreCountedByMaximalSubparts`).
   `suite_test.go` reads the suite's texts for
   `host_test.go` and `independent_test.go`, and judges no case.
 - **A text is read strictly, by this package**, by RFC 3339, XML Schema and the contract's order,

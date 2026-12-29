@@ -494,50 +494,50 @@ func writesOf(kind string) []Write {
 	held := func(_ any, v any) ([]any, bool) { return []any{v}, v != nil }
 	switch kind {
 	case "date":
-		return []Write{{"Append", held, "Writable"}, {"AppendFields", func(f, _ any) ([]any, bool) {
+		return []Write{{"Append", held, "Writable", nil}, {"AppendFields", func(f, _ any) ([]any, bool) {
 			m := f.(map[string]any)
 			return []any{num(m, "year"), int(num(m, "month")), int(num(m, "day"))}, fitsInt(num(m, "month"), num(m, "day"))
-		}, "WritableFields"}}
+		}, "WritableFields", nil}}
 	case "time":
-		return []Write{{"Append", held, "Writable"}, {"AppendFields", func(f, _ any) ([]any, bool) {
+		return []Write{{"Append", held, "Writable", nil}, {"AppendFields", func(f, _ any) ([]any, bool) {
 			m := f.(map[string]any)
 			p, ok := clockParts(m)
 			if !ok {
 				return nil, false
 			}
 			return []any{p[0], p[1], p[2], p[3], p[4], m["unknown_offset"] == true}, true
-		}, "WritableFields"}}
+		}, "WritableFields", nil}}
 	case "date-time":
-		return []Write{{"Append", held, "Writable"}, {"AppendFields", func(f, _ any) ([]any, bool) {
+		return []Write{{"Append", held, "Writable", nil}, {"AppendFields", func(f, _ any) ([]any, bool) {
 			m := f.(map[string]any)
 			p, ok := clockParts(m)
 			if !ok || !fitsInt(num(m, "month"), num(m, "day")) {
 				return nil, false
 			}
 			return []any{num(m, "year"), int(num(m, "month")), int(num(m, "day")), p[0], p[1], p[2], p[3], p[4], m["unknown_offset"] == true}, true
-		}, "WritableFields"}}
+		}, "WritableFields", nil}}
 	case "duration":
-		return []Write{{"Append", held, "Writable"}, {"AppendNanoseconds", func(f, v any) ([]any, bool) {
+		return []Write{{"Append", held, "Writable", nil}, {"AppendNanoseconds", func(f, v any) ([]any, bool) {
 			if v == nil {
 				return nil, false
 			}
 			return []any{int64(v.(time.Duration))}, true
-		}, "WritableNanoseconds"}}
+		}, "WritableNanoseconds", nil}}
 	case "period":
-		return []Write{{"Append", held, "Writable"}, {"AppendMonths", func(f, v any) ([]any, bool) {
+		return []Write{{"Append", held, "Writable", nil}, {"AppendMonths", func(f, v any) ([]any, bool) {
 			if v == nil {
 				return nil, false
 			}
 			return []any{v.(datetime.Period).Months()}, true
-		}, "WritableMonths"}}
+		}, "WritableMonths", nil}}
 	}
-	return []Write{{"Append", held, "Writable"}, {"AppendSeconds", func(f, v any) ([]any, bool) {
+	return []Write{{"Append", held, "Writable", nil}, {"AppendSeconds", func(f, v any) ([]any, bool) {
 		t, ok := v.(time.Time)
 		if !ok || t.Nanosecond() != 0 {
 			return nil, false
 		}
 		return []any{t.Unix()}, true
-	}, "WritableSeconds"}}
+	}, "WritableSeconds", nil}}
 }
 
 // ── the formats ─────────────────────────────────────────────────────────────────────────────
@@ -569,6 +569,50 @@ func boundOf[T any](kind, text string) (*T, error) {
 	t := v.(T)
 	return &t, nil
 }
+
+// figuresOf is the port's value of an option's figure, as the library holds it and hands it to a
+// caller's refusal: a bound or a multiple of a date, a time, a date-time, a duration or a period
+// read as the library takes it; an integer option as an int64; and a count's bounds by default.
+func figuresOf(kind string) func(string, *Case) (any, bool) {
+	return func(option string, c *Case) (any, bool) {
+		set, ok := c.Options[option]
+		if !ok {
+			n, isDefault := epochDefaults[option]
+			return n, isDefault && kind == "epoch-seconds"
+		}
+		if n, isInt := set.(int64); isInt {
+			return n, true
+		}
+		text, isText := set.(string)
+		if !isText {
+			return nil, false
+		}
+		switch kind {
+		case "date":
+			return figureText[datetime.Date](kind, text)
+		case "time":
+			return figureText[datetime.OffsetTime](kind, text)
+		case "date-time":
+			return figureText[time.Time](kind, text)
+		case "duration":
+			return figureText[time.Duration](kind, text)
+		case "period":
+			return figureText[datetime.Period](kind, text)
+		}
+		return nil, false
+	}
+}
+
+func figureText[T any](kind, text string) (any, bool) {
+	b, err := boundOf[T](kind, text)
+	if err != nil {
+		return nil, false
+	}
+	return *b, true
+}
+
+// The bounds a count of seconds holds where no option sets them.
+var epochDefaults = map[string]int64{"min": -62167219200, "max": 253402300799}
 
 func zReadingOf(options map[string]any) datetime.ZReading {
 	if options["z_reading"] == "rfc3339" {
@@ -609,28 +653,24 @@ func optionsOf(kind string) func(map[string]any, *Callers) (any, error) {
 		switch kind {
 		case "date":
 			o := datetime.DateOptions{}
-			if read != nil {
-				o.ReadRefusal, o.WriteRefusal = read.(datetime.DateReadRefusal), write.(datetime.DateWriteRefusal)
-			}
+			o.ReadRefusal, _ = read.(datetime.DateReadRefusal)
+			o.WriteRefusal, _ = write.(datetime.DateWriteRefusal)
 			return o, bounds(kind, options, &o.Min, &o.ExclusiveMin, &o.Max, &o.ExclusiveMax)
 		case "time":
 			o := datetime.OffsetTimeOptions{ZReading: zReadingOf(options), FractionDigits: intOption(options, "fraction_digits")}
-			if read != nil {
-				o.ReadRefusal, o.WriteRefusal = read.(datetime.TimeReadRefusal), write.(datetime.TimeWriteRefusal)
-			}
+			o.ReadRefusal, _ = read.(datetime.TimeReadRefusal)
+			o.WriteRefusal, _ = write.(datetime.TimeWriteRefusal)
 			return o, bounds(kind, options, &o.Min, &o.ExclusiveMin, &o.Max, &o.ExclusiveMax)
 		case "date-time":
 			o := datetime.DateTimeOptions{ZReading: zReadingOf(options), FractionDigits: intOption(options, "fraction_digits")}
-			if read != nil {
-				o.ReadRefusal, o.WriteRefusal = read.(datetime.DateTimeReadRefusal), write.(datetime.DateTimeWriteRefusal)
-			}
+			o.ReadRefusal, _ = read.(datetime.DateTimeReadRefusal)
+			o.WriteRefusal, _ = write.(datetime.DateTimeWriteRefusal)
 			return o, bounds(kind, options, &o.Min, &o.ExclusiveMin, &o.Max, &o.ExclusiveMax)
 		case "duration":
 			o := datetime.DurationOptions{MinLength: intOption(options, "min_length"), MaxLength: intOption(options, "max_length"),
 				FractionDigits: intOption(options, "fraction_digits")}
-			if read != nil {
-				o.ReadRefusal, o.WriteRefusal = read.(datetime.DurationReadRefusal), write.(datetime.DurationWriteRefusal)
-			}
+			o.ReadRefusal, _ = read.(datetime.DurationReadRefusal)
+			o.WriteRefusal, _ = write.(datetime.DurationWriteRefusal)
 			if text, ok := options["multiple_of"].(string); ok {
 				b, err := boundOf[time.Duration](kind, text)
 				if err != nil {
@@ -641,9 +681,8 @@ func optionsOf(kind string) func(map[string]any, *Callers) (any, error) {
 			return o, bounds(kind, options, &o.Min, &o.ExclusiveMin, &o.Max, &o.ExclusiveMax)
 		case "period":
 			o := datetime.PeriodOptions{MinLength: intOption(options, "min_length"), MaxLength: intOption(options, "max_length")}
-			if read != nil {
-				o.ReadRefusal, o.WriteRefusal = read.(datetime.PeriodReadRefusal), write.(datetime.PeriodWriteRefusal)
-			}
+			o.ReadRefusal, _ = read.(datetime.PeriodReadRefusal)
+			o.WriteRefusal, _ = write.(datetime.PeriodWriteRefusal)
 			if text, ok := options["multiple_of"].(string); ok {
 				b, err := boundOf[datetime.Period](kind, text)
 				if err != nil {
@@ -658,9 +697,8 @@ func optionsOf(kind string) func(map[string]any, *Callers) (any, error) {
 			MaxDigits: intOption(options, "max_digits"), Min: intOption(options, "min"),
 			ExclusiveMin: intOption(options, "exclusive_min"), Max: intOption(options, "max"),
 			ExclusiveMax: intOption(options, "exclusive_max")}
-		if read != nil {
-			o.ReadRefusal, o.WriteRefusal = read.(datetime.EpochSecondsReadRefusal), write.(datetime.EpochSecondsWriteRefusal)
-		}
+		o.ReadRefusal, _ = read.(datetime.EpochSecondsReadRefusal)
+		o.WriteRefusal, _ = write.(datetime.EpochSecondsWriteRefusal)
 		return o, nil
 	}
 }
@@ -668,12 +706,7 @@ func optionsOf(kind string) func(map[string]any, *Callers) (any, error) {
 func handed(method string, h map[string]any) PortRefusal {
 	p := PortRefusal{Index: -1, Count: -1}
 	at := func(k string) int { n, _ := h[k].(int); return n }
-	figure := func(k string) any {
-		if n, ok := h[k].(int64); ok {
-			return n
-		}
-		return nil
-	}
+	figure := func(k string) any { return h[k] }
 	switch method {
 	case "Syntax":
 		p.Kind, p.Name, p.Index = KindSyntax, fmt.Sprint(h["reason"]), at("index")
@@ -876,6 +909,8 @@ func formatAdapter(kind string) *FormatAdapter {
 		AroundOctets:   [2][]byte{[]byte("\xc2\xa7\xff"), []byte("\xfe\xe2\x80\xa0")},
 		Continues:      [2]string{"1", "0"},
 		Spelling:       spellingOf(kind),
+		Figure:         figuresOf(kind),
+		HiddenParts:    firstTwo,
 		Unasked:        unasked(kind),
 	}
 	if epoch {
@@ -893,7 +928,7 @@ func formatAdapter(kind string) *FormatAdapter {
 			return int64(len(text)), true
 		}
 		fa.OptionDefault = func(option string) (int64, bool) {
-			n, ok := map[string]int64{"min": -62167219200, "max": 253402300799}[option]
+			n, ok := epochDefaults[option]
 			return n, ok
 		}
 		fa.More, fa.MoreRequired = dateTimeOfCount, dateTimeAsked
@@ -902,6 +937,9 @@ func formatAdapter(kind string) *FormatAdapter {
 }
 
 func isEpoch(c *Case) bool { return c.Format == "epoch-seconds" }
+
+// firstTwo is the first two code points of a case's input, which a refusal holds nothing of.
+func firstTwo(c *Case) []string { return []string{string(c.Input[:min(2, len(c.Input))])} }
 
 func portAdapter() *Adapter {
 	formats := map[string]*FormatAdapter{}
@@ -940,16 +978,13 @@ func portAdapter() *Adapter {
 			return nil
 		},
 		Sections: map[string]Section{
-			"The formats":                       {Why: "its table of the formats, read for their names and held to the listing"},
-			"A count of seconds":                {Asks: map[string]int{"UnknownOffset": 31, "DateTimeFormat.Append": 31}},
-			"The reading of `Z`":                {Why: "the option z_reading, asked through each case that sets it"},
-			"The length of a text":              {Why: "the options of a length, asked through each case that sets them"},
-			"The reasons a text is refused for": {Why: "the reasons, read and held to the listing"},
-			"The options":                       {Why: "its table of the options, read and held to the listing"},
-			"The library's choices":             {Why: "the families of the choices, asked as any family"},
-			"The choices":                       {Why: "the choices within families, asked through their cases"},
-			"Disputed cases":                    {Why: "no case is disputed, and the reader reads none"},
-			"The tools":                         {Why: "the hub's tools, of which the shared tests run the plants"},
+			"A count of seconds":    {Asks: map[string]int{"UnknownOffset": 31, "DateTimeFormat.Append": 31}},
+			"The reading of `Z`":    {Why: "the option z_reading, asked through each case that sets it"},
+			"The length of a text":  {Why: "the options of a length, asked through each case that sets them"},
+			"The library's choices": {Why: "the families of the choices, asked as any family"},
+			"The choices":           {Why: "the choices within families, asked through their cases"},
+			"Disputed cases":        {Why: "no case is disputed, and the reader reads none"},
+			"The tools":             {Why: "the hub's tools, of which the shared tests run the plants"},
 		},
 	}
 }
@@ -960,258 +995,282 @@ var datetimeCounts = Counts{
 	Run:     6897,
 	Skipped: map[string]int{"MAGNITUDE": 5, "MONTHS_RANGE": 3, capLone: 27},
 	Asked: map[string]int{
-		"Append(into a full slice)":                                5522,
-		"Append(into a full slice) again":                          1278,
-		"Append(into room)":                                        5522,
-		"Append(into room) again":                                  1278,
-		"AppendFields(into a full slice)":                          3403,
-		"AppendFields(into a full slice) again":                    752,
-		"AppendFields(into room)":                                  3403,
-		"AppendFields(into room) again":                            752,
-		"AppendMonths(into a full slice)":                          340,
-		"AppendMonths(into a full slice) again":                    72,
-		"AppendMonths(into room)":                                  340,
-		"AppendMonths(into room) again":                            72,
-		"AppendNanoseconds(into a full slice)":                     657,
-		"AppendNanoseconds(into a full slice) again":               140,
-		"AppendNanoseconds(into room)":                             657,
-		"AppendNanoseconds(into room) again":                       140,
-		"AppendSeconds(into a full slice)":                         1073,
-		"AppendSeconds(into a full slice) again":                   314,
-		"AppendSeconds(into room)":                                 1073,
-		"AppendSeconds(into room) again":                           314,
-		"AppendString(into a full slice)":                          15544,
-		"AppendString(into room)":                                  15544,
-		"DateTimeFormat.Append":                                    31,
-		"NewDateFormat":                                            6,
-		"NewDateFormat with the reader's refusals":                 6,
-		"NewDateTimeFormat":                                        9,
-		"NewDateTimeFormat with the reader's refusals":             9,
-		"NewDurationFormat":                                        20,
-		"NewDurationFormat with the reader's refusals":             20,
-		"NewEpochSecondsFormat":                                    36,
-		"NewEpochSecondsFormat with the reader's refusals":         36,
-		"NewPeriodFormat":                                          17,
-		"NewPeriodFormat with the reader's refusals":               17,
-		"NewTimeFormat":                                            10,
-		"NewTimeFormat with the reader's refusals":                 10,
-		"Parse(a string)":                                          17043,
-		"ParseBytes(among octets of no UTF-8)":                     17043,
-		"ParseBytes(among what it reads)":                          17043,
-		"ParseBytes(cut at its end)":                               17043,
-		"ParseBytes(whole)":                                        17043,
-		"ParseBytes(with room past it)":                            17043,
-		"ParseDateTimeValue(a string)":                             3026,
-		"ParseDateTimeValueBytes(among octets of no UTF-8)":        3026,
-		"ParseDateTimeValueBytes(among what it reads)":             3026,
-		"ParseDateTimeValueBytes(cut at its end)":                  3026,
-		"ParseDateTimeValueBytes(whole)":                           3026,
-		"ParseDateTimeValueBytes(with room past it)":               3026,
-		"ParseDateTimeValueRange(among no UTF-8)":                  3026,
-		"ParseDateTimeValueRange(among what it reads)":             3026,
-		"ParseDateValue(a string)":                                 2494,
-		"ParseDateValueBytes(among octets of no UTF-8)":            2494,
-		"ParseDateValueBytes(among what it reads)":                 2494,
-		"ParseDateValueBytes(cut at its end)":                      2494,
-		"ParseDateValueBytes(whole)":                               2494,
-		"ParseDateValueBytes(with room past it)":                   2494,
-		"ParseDateValueRange(among no UTF-8)":                      2494,
-		"ParseDateValueRange(among what it reads)":                 2494,
-		"ParseDurationValue(a string)":                             2774,
-		"ParseDurationValueBytes(among octets of no UTF-8)":        2774,
-		"ParseDurationValueBytes(among what it reads)":             2774,
-		"ParseDurationValueBytes(cut at its end)":                  2774,
-		"ParseDurationValueBytes(whole)":                           2774,
-		"ParseDurationValueBytes(with room past it)":               2774,
-		"ParseDurationValueRange(among no UTF-8)":                  2774,
-		"ParseDurationValueRange(among what it reads)":             2774,
-		"ParseEpochSecondsValue(a string)":                         3272,
-		"ParseEpochSecondsValueBytes(among octets of no UTF-8)":    3272,
-		"ParseEpochSecondsValueBytes(among what it reads)":         3272,
-		"ParseEpochSecondsValueBytes(cut at its end)":              3272,
-		"ParseEpochSecondsValueBytes(whole)":                       3272,
-		"ParseEpochSecondsValueBytes(with room past it)":           3272,
-		"ParseEpochSecondsValueRange(among no UTF-8)":              3272,
-		"ParseEpochSecondsValueRange(among what it reads)":         3272,
-		"ParseMonths(a string)":                                    1521,
-		"ParseMonthsBytes(among octets of no UTF-8)":               1521,
-		"ParseMonthsBytes(among what it reads)":                    1521,
-		"ParseMonthsBytes(cut at its end)":                         1521,
-		"ParseMonthsBytes(whole)":                                  1521,
-		"ParseMonthsBytes(with room past it)":                      1521,
-		"ParseMonthsRange(among no UTF-8)":                         1521,
-		"ParseMonthsRange(among what it reads)":                    1521,
-		"ParseNanoseconds(a string)":                               2774,
-		"ParseNanosecondsBytes(among octets of no UTF-8)":          2774,
-		"ParseNanosecondsBytes(among what it reads)":               2774,
-		"ParseNanosecondsBytes(cut at its end)":                    2774,
-		"ParseNanosecondsBytes(whole)":                             2774,
-		"ParseNanosecondsBytes(with room past it)":                 2774,
-		"ParseNanosecondsRange(among no UTF-8)":                    2774,
-		"ParseNanosecondsRange(among what it reads)":               2774,
-		"ParsePeriodValue(a string)":                               1521,
-		"ParsePeriodValueBytes(among octets of no UTF-8)":          1521,
-		"ParsePeriodValueBytes(among what it reads)":               1521,
-		"ParsePeriodValueBytes(cut at its end)":                    1521,
-		"ParsePeriodValueBytes(whole)":                             1521,
-		"ParsePeriodValueBytes(with room past it)":                 1521,
-		"ParsePeriodValueRange(among no UTF-8)":                    1521,
-		"ParsePeriodValueRange(among what it reads)":               1521,
-		"ParseRange(among no UTF-8)":                               17043,
-		"ParseRange(among what it reads)":                          17043,
-		"ParseSeconds(a string)":                                   3272,
-		"ParseSecondsBytes(among octets of no UTF-8)":              3272,
-		"ParseSecondsBytes(among what it reads)":                   3272,
-		"ParseSecondsBytes(cut at its end)":                        3272,
-		"ParseSecondsBytes(whole)":                                 3272,
-		"ParseSecondsBytes(with room past it)":                     3272,
-		"ParseSecondsRange(among no UTF-8)":                        3272,
-		"ParseSecondsRange(among what it reads)":                   3272,
-		"ParseString(a string)":                                    17043,
-		"ParseStringBytes(among octets of no UTF-8)":               17043,
-		"ParseStringBytes(among what it reads)":                    17043,
-		"ParseStringBytes(cut at its end)":                         17043,
-		"ParseStringBytes(whole)":                                  17043,
-		"ParseStringBytes(with room past it)":                      17043,
-		"ParseStringRange(among no UTF-8)":                         17043,
-		"ParseStringRange(among what it reads)":                    17043,
-		"ParseTimeValue(a string)":                                 3956,
-		"ParseTimeValueBytes(among octets of no UTF-8)":            3956,
-		"ParseTimeValueBytes(among what it reads)":                 3956,
-		"ParseTimeValueBytes(cut at its end)":                      3956,
-		"ParseTimeValueBytes(whole)":                               3956,
-		"ParseTimeValueBytes(with room past it)":                   3956,
-		"ParseTimeValueRange(among no UTF-8)":                      3956,
-		"ParseTimeValueRange(among what it reads)":                 3956,
-		"TryParse(a string)":                                       17043,
-		"TryParseBytes(among octets of no UTF-8)":                  17043,
-		"TryParseBytes(among what it reads)":                       17043,
-		"TryParseBytes(cut at its end)":                            17043,
-		"TryParseBytes(whole)":                                     17043,
-		"TryParseBytes(with room past it)":                         17043,
-		"TryParseDateTimeValue(a string)":                          3026,
-		"TryParseDateTimeValueBytes(among octets of no UTF-8)":     3026,
-		"TryParseDateTimeValueBytes(among what it reads)":          3026,
-		"TryParseDateTimeValueBytes(cut at its end)":               3026,
-		"TryParseDateTimeValueBytes(whole)":                        3026,
-		"TryParseDateTimeValueBytes(with room past it)":            3026,
-		"TryParseDateTimeValueRange(among no UTF-8)":               3026,
-		"TryParseDateTimeValueRange(among what it reads)":          3026,
-		"TryParseDateValue(a string)":                              2494,
-		"TryParseDateValueBytes(among octets of no UTF-8)":         2494,
-		"TryParseDateValueBytes(among what it reads)":              2494,
-		"TryParseDateValueBytes(cut at its end)":                   2494,
-		"TryParseDateValueBytes(whole)":                            2494,
-		"TryParseDateValueBytes(with room past it)":                2494,
-		"TryParseDateValueRange(among no UTF-8)":                   2494,
-		"TryParseDateValueRange(among what it reads)":              2494,
-		"TryParseDurationValue(a string)":                          2774,
-		"TryParseDurationValueBytes(among octets of no UTF-8)":     2774,
-		"TryParseDurationValueBytes(among what it reads)":          2774,
-		"TryParseDurationValueBytes(cut at its end)":               2774,
-		"TryParseDurationValueBytes(whole)":                        2774,
-		"TryParseDurationValueBytes(with room past it)":            2774,
-		"TryParseDurationValueRange(among no UTF-8)":               2774,
-		"TryParseDurationValueRange(among what it reads)":          2774,
-		"TryParseEpochSecondsValue(a string)":                      3272,
-		"TryParseEpochSecondsValueBytes(among octets of no UTF-8)": 3272,
-		"TryParseEpochSecondsValueBytes(among what it reads)":      3272,
-		"TryParseEpochSecondsValueBytes(cut at its end)":           3272,
-		"TryParseEpochSecondsValueBytes(whole)":                    3272,
-		"TryParseEpochSecondsValueBytes(with room past it)":        3272,
-		"TryParseEpochSecondsValueRange(among no UTF-8)":           3272,
-		"TryParseEpochSecondsValueRange(among what it reads)":      3272,
-		"TryParseMonths(a string)":                                 1521,
-		"TryParseMonthsBytes(among octets of no UTF-8)":            1521,
-		"TryParseMonthsBytes(among what it reads)":                 1521,
-		"TryParseMonthsBytes(cut at its end)":                      1521,
-		"TryParseMonthsBytes(whole)":                               1521,
-		"TryParseMonthsBytes(with room past it)":                   1521,
-		"TryParseMonthsRange(among no UTF-8)":                      1521,
-		"TryParseMonthsRange(among what it reads)":                 1521,
-		"TryParseNanoseconds(a string)":                            2774,
-		"TryParseNanosecondsBytes(among octets of no UTF-8)":       2774,
-		"TryParseNanosecondsBytes(among what it reads)":            2774,
-		"TryParseNanosecondsBytes(cut at its end)":                 2774,
-		"TryParseNanosecondsBytes(whole)":                          2774,
-		"TryParseNanosecondsBytes(with room past it)":              2774,
-		"TryParseNanosecondsRange(among no UTF-8)":                 2774,
-		"TryParseNanosecondsRange(among what it reads)":            2774,
-		"TryParsePeriodValue(a string)":                            1521,
-		"TryParsePeriodValueBytes(among octets of no UTF-8)":       1521,
-		"TryParsePeriodValueBytes(among what it reads)":            1521,
-		"TryParsePeriodValueBytes(cut at its end)":                 1521,
-		"TryParsePeriodValueBytes(whole)":                          1521,
-		"TryParsePeriodValueBytes(with room past it)":              1521,
-		"TryParsePeriodValueRange(among no UTF-8)":                 1521,
-		"TryParsePeriodValueRange(among what it reads)":            1521,
-		"TryParseRange(among no UTF-8)":                            17043,
-		"TryParseRange(among what it reads)":                       17043,
-		"TryParseSeconds(a string)":                                3272,
-		"TryParseSecondsBytes(among octets of no UTF-8)":           3272,
-		"TryParseSecondsBytes(among what it reads)":                3272,
-		"TryParseSecondsBytes(cut at its end)":                     3272,
-		"TryParseSecondsBytes(whole)":                              3272,
-		"TryParseSecondsBytes(with room past it)":                  3272,
-		"TryParseSecondsRange(among no UTF-8)":                     3272,
-		"TryParseSecondsRange(among what it reads)":                3272,
-		"TryParseString(a string)":                                 17043,
-		"TryParseStringBytes(among octets of no UTF-8)":            17043,
-		"TryParseStringBytes(among what it reads)":                 17043,
-		"TryParseStringBytes(cut at its end)":                      17043,
-		"TryParseStringBytes(whole)":                               17043,
-		"TryParseStringBytes(with room past it)":                   17043,
-		"TryParseStringRange(among no UTF-8)":                      17043,
-		"TryParseStringRange(among what it reads)":                 17043,
-		"TryParseTimeValue(a string)":                              3956,
-		"TryParseTimeValueBytes(among octets of no UTF-8)":         3956,
-		"TryParseTimeValueBytes(among what it reads)":              3956,
-		"TryParseTimeValueBytes(cut at its end)":                   3956,
-		"TryParseTimeValueBytes(whole)":                            3956,
-		"TryParseTimeValueBytes(with room past it)":                3956,
-		"TryParseTimeValueRange(among no UTF-8)":                   3956,
-		"TryParseTimeValueRange(among what it reads)":              3956,
-		"UnknownOffset":                                            31,
-		"Valid(a string)":                                          17043,
-		"ValidBytes(among octets of no UTF-8)":                     17043,
-		"ValidBytes(among what it reads)":                          17043,
-		"ValidBytes(cut at its end)":                               17043,
-		"ValidBytes(whole)":                                        17043,
-		"ValidBytes(with room past it)":                            17043,
-		"ValidRange(among no UTF-8)":                               17043,
-		"ValidRange(among what it reads)":                          17043,
-		"Writable":                                                 5522,
-		"Writable again":                                           1278,
-		"WritableFields":                                           3403,
-		"WritableFields again":                                     752,
-		"WritableMonths":                                           340,
-		"WritableMonths again":                                     72,
-		"WritableNanoseconds":                                      657,
-		"WritableNanoseconds again":                                140,
-		"WritableSeconds":                                          1073,
-		"WritableSeconds again":                                    314,
-		"WritableString":                                           15544,
-		"by NewDateFormat":                                         52678,
-		"by NewDateFormat with the reader's refusals":              52678,
-		"by NewDateTimeFormat":                                     74118,
-		"by NewDateTimeFormat with the reader's refusals":          74118,
-		"by NewDurationFormat":                                     77616,
-		"by NewDurationFormat with the reader's refusals":          77616,
-		"by NewEpochSecondsFormat":                                 106863,
-		"by NewEpochSecondsFormat with the reader's refusals":      106863,
-		"by NewPeriodFormat":                                       43023,
-		"by NewPeriodFormat with the reader's refusals":            43023,
-		"by NewTimeFormat":                                         92159,
-		"by NewTimeFormat with the reader's refusals":              92159,
-		"by StandardDate":                                          47070,
-		"by StandardDateTime":                                      39124,
-		"by StandardDuration":                                      56532,
-		"by StandardEpochSeconds":                                  39960,
-		"by StandardPeriod":                                        29838,
-		"by StandardTime":                                          57327,
-		"read again":                                               772,
-		"read again, nothing read":                                 136,
-		"read back":                                                1988,
+		"Append(into a full slice)":                                      7828,
+		"Append(into a full slice) again":                                1914,
+		"Append(into room)":                                              7828,
+		"Append(into room) again":                                        1914,
+		"AppendFields(into a full slice)":                                4795,
+		"AppendFields(into a full slice) again":                          1128,
+		"AppendFields(into room)":                                        4795,
+		"AppendFields(into room) again":                                  1128,
+		"AppendMonths(into a full slice)":                                488,
+		"AppendMonths(into a full slice) again":                          108,
+		"AppendMonths(into room)":                                        488,
+		"AppendMonths(into room) again":                                  108,
+		"AppendNanoseconds(into a full slice)":                           934,
+		"AppendNanoseconds(into a full slice) again":                     210,
+		"AppendNanoseconds(into room)":                                   934,
+		"AppendNanoseconds(into room) again":                             210,
+		"AppendSeconds(into a full slice)":                               1545,
+		"AppendSeconds(into a full slice) again":                         468,
+		"AppendSeconds(into room)":                                       1545,
+		"AppendSeconds(into room) again":                                 468,
+		"AppendString(into a full slice)":                                21528,
+		"AppendString(into room)":                                        21528,
+		"DateTimeFormat.Append":                                          31,
+		"NewDateFormat":                                                  6,
+		"NewDateFormat with the reader's refusals":                       6,
+		"NewDateTimeFormat":                                              9,
+		"NewDateTimeFormat with the reader's refusals":                   9,
+		"NewDurationFormat":                                              20,
+		"NewDurationFormat with the reader's refusals":                   20,
+		"NewEpochSecondsFormat":                                          36,
+		"NewEpochSecondsFormat with the reader's refusals":               36,
+		"NewPeriodFormat":                                                17,
+		"NewPeriodFormat with the reader's refusals":                     17,
+		"NewTimeFormat":                                                  10,
+		"NewTimeFormat with the reader's refusals":                       10,
+		"Parse(a string)":                                                23538,
+		"ParseBytes(among octets of no UTF-8)":                           23538,
+		"ParseBytes(among what it reads)":                                23538,
+		"ParseBytes(cut at its end)":                                     23538,
+		"ParseBytes(whole)":                                              23538,
+		"ParseBytes(with room past it)":                                  23538,
+		"ParseDateTimeValue(a string)":                                   4214,
+		"ParseDateTimeValueBytes(among octets of no UTF-8)":              4214,
+		"ParseDateTimeValueBytes(among what it reads)":                   4214,
+		"ParseDateTimeValueBytes(cut at its end)":                        4214,
+		"ParseDateTimeValueBytes(whole)":                                 4214,
+		"ParseDateTimeValueBytes(with room past it)":                     4214,
+		"ParseDateTimeValueRange(among no UTF-8)":                        4214,
+		"ParseDateTimeValueRange(among what it reads)":                   4214,
+		"ParseDateValue(a string)":                                       3354,
+		"ParseDateValueBytes(among octets of no UTF-8)":                  3354,
+		"ParseDateValueBytes(among what it reads)":                       3354,
+		"ParseDateValueBytes(cut at its end)":                            3354,
+		"ParseDateValueBytes(whole)":                                     3354,
+		"ParseDateValueBytes(with room past it)":                         3354,
+		"ParseDateValueRange(among no UTF-8)":                            3354,
+		"ParseDateValueRange(among what it reads)":                       3354,
+		"ParseDurationValue(a string)":                                   3786,
+		"ParseDurationValueBytes(among octets of no UTF-8)":              3786,
+		"ParseDurationValueBytes(among what it reads)":                   3786,
+		"ParseDurationValueBytes(cut at its end)":                        3786,
+		"ParseDurationValueBytes(whole)":                                 3786,
+		"ParseDurationValueBytes(with room past it)":                     3786,
+		"ParseDurationValueRange(among no UTF-8)":                        3786,
+		"ParseDurationValueRange(among what it reads)":                   3786,
+		"ParseEpochSecondsValue(a string)":                               4647,
+		"ParseEpochSecondsValueBytes(among octets of no UTF-8)":          4647,
+		"ParseEpochSecondsValueBytes(among what it reads)":               4647,
+		"ParseEpochSecondsValueBytes(cut at its end)":                    4647,
+		"ParseEpochSecondsValueBytes(whole)":                             4647,
+		"ParseEpochSecondsValueBytes(with room past it)":                 4647,
+		"ParseEpochSecondsValueRange(among no UTF-8)":                    4647,
+		"ParseEpochSecondsValueRange(among what it reads)":               4647,
+		"ParseMonths(a string)":                                          2083,
+		"ParseMonthsBytes(among octets of no UTF-8)":                     2083,
+		"ParseMonthsBytes(among what it reads)":                          2083,
+		"ParseMonthsBytes(cut at its end)":                               2083,
+		"ParseMonthsBytes(whole)":                                        2083,
+		"ParseMonthsBytes(with room past it)":                            2083,
+		"ParseMonthsRange(among no UTF-8)":                               2083,
+		"ParseMonthsRange(among what it reads)":                          2083,
+		"ParseNanoseconds(a string)":                                     3786,
+		"ParseNanosecondsBytes(among octets of no UTF-8)":                3786,
+		"ParseNanosecondsBytes(among what it reads)":                     3786,
+		"ParseNanosecondsBytes(cut at its end)":                          3786,
+		"ParseNanosecondsBytes(whole)":                                   3786,
+		"ParseNanosecondsBytes(with room past it)":                       3786,
+		"ParseNanosecondsRange(among no UTF-8)":                          3786,
+		"ParseNanosecondsRange(among what it reads)":                     3786,
+		"ParsePeriodValue(a string)":                                     2083,
+		"ParsePeriodValueBytes(among octets of no UTF-8)":                2083,
+		"ParsePeriodValueBytes(among what it reads)":                     2083,
+		"ParsePeriodValueBytes(cut at its end)":                          2083,
+		"ParsePeriodValueBytes(whole)":                                   2083,
+		"ParsePeriodValueBytes(with room past it)":                       2083,
+		"ParsePeriodValueRange(among no UTF-8)":                          2083,
+		"ParsePeriodValueRange(among what it reads)":                     2083,
+		"ParseRange(among no UTF-8)":                                     23538,
+		"ParseRange(among what it reads)":                                23538,
+		"ParseSeconds(a string)":                                         4647,
+		"ParseSecondsBytes(among octets of no UTF-8)":                    4647,
+		"ParseSecondsBytes(among what it reads)":                         4647,
+		"ParseSecondsBytes(cut at its end)":                              4647,
+		"ParseSecondsBytes(whole)":                                       4647,
+		"ParseSecondsBytes(with room past it)":                           4647,
+		"ParseSecondsRange(among no UTF-8)":                              4647,
+		"ParseSecondsRange(among what it reads)":                         4647,
+		"ParseString(a string)":                                          23538,
+		"ParseStringBytes(among octets of no UTF-8)":                     23538,
+		"ParseStringBytes(among what it reads)":                          23538,
+		"ParseStringBytes(cut at its end)":                               23538,
+		"ParseStringBytes(whole)":                                        23538,
+		"ParseStringBytes(with room past it)":                            23538,
+		"ParseStringRange(among no UTF-8)":                               23538,
+		"ParseStringRange(among what it reads)":                          23538,
+		"ParseTimeValue(a string)":                                       5454,
+		"ParseTimeValueBytes(among octets of no UTF-8)":                  5454,
+		"ParseTimeValueBytes(among what it reads)":                       5454,
+		"ParseTimeValueBytes(cut at its end)":                            5454,
+		"ParseTimeValueBytes(whole)":                                     5454,
+		"ParseTimeValueBytes(with room past it)":                         5454,
+		"ParseTimeValueRange(among no UTF-8)":                            5454,
+		"ParseTimeValueRange(among what it reads)":                       5454,
+		"TryParse(a string)":                                             23538,
+		"TryParseBytes(among octets of no UTF-8)":                        23538,
+		"TryParseBytes(among what it reads)":                             23538,
+		"TryParseBytes(cut at its end)":                                  23538,
+		"TryParseBytes(whole)":                                           23538,
+		"TryParseBytes(with room past it)":                               23538,
+		"TryParseDateTimeValue(a string)":                                4214,
+		"TryParseDateTimeValueBytes(among octets of no UTF-8)":           4214,
+		"TryParseDateTimeValueBytes(among what it reads)":                4214,
+		"TryParseDateTimeValueBytes(cut at its end)":                     4214,
+		"TryParseDateTimeValueBytes(whole)":                              4214,
+		"TryParseDateTimeValueBytes(with room past it)":                  4214,
+		"TryParseDateTimeValueRange(among no UTF-8)":                     4214,
+		"TryParseDateTimeValueRange(among what it reads)":                4214,
+		"TryParseDateValue(a string)":                                    3354,
+		"TryParseDateValueBytes(among octets of no UTF-8)":               3354,
+		"TryParseDateValueBytes(among what it reads)":                    3354,
+		"TryParseDateValueBytes(cut at its end)":                         3354,
+		"TryParseDateValueBytes(whole)":                                  3354,
+		"TryParseDateValueBytes(with room past it)":                      3354,
+		"TryParseDateValueRange(among no UTF-8)":                         3354,
+		"TryParseDateValueRange(among what it reads)":                    3354,
+		"TryParseDurationValue(a string)":                                3786,
+		"TryParseDurationValueBytes(among octets of no UTF-8)":           3786,
+		"TryParseDurationValueBytes(among what it reads)":                3786,
+		"TryParseDurationValueBytes(cut at its end)":                     3786,
+		"TryParseDurationValueBytes(whole)":                              3786,
+		"TryParseDurationValueBytes(with room past it)":                  3786,
+		"TryParseDurationValueRange(among no UTF-8)":                     3786,
+		"TryParseDurationValueRange(among what it reads)":                3786,
+		"TryParseEpochSecondsValue(a string)":                            4647,
+		"TryParseEpochSecondsValueBytes(among octets of no UTF-8)":       4647,
+		"TryParseEpochSecondsValueBytes(among what it reads)":            4647,
+		"TryParseEpochSecondsValueBytes(cut at its end)":                 4647,
+		"TryParseEpochSecondsValueBytes(whole)":                          4647,
+		"TryParseEpochSecondsValueBytes(with room past it)":              4647,
+		"TryParseEpochSecondsValueRange(among no UTF-8)":                 4647,
+		"TryParseEpochSecondsValueRange(among what it reads)":            4647,
+		"TryParseMonths(a string)":                                       2083,
+		"TryParseMonthsBytes(among octets of no UTF-8)":                  2083,
+		"TryParseMonthsBytes(among what it reads)":                       2083,
+		"TryParseMonthsBytes(cut at its end)":                            2083,
+		"TryParseMonthsBytes(whole)":                                     2083,
+		"TryParseMonthsBytes(with room past it)":                         2083,
+		"TryParseMonthsRange(among no UTF-8)":                            2083,
+		"TryParseMonthsRange(among what it reads)":                       2083,
+		"TryParseNanoseconds(a string)":                                  3786,
+		"TryParseNanosecondsBytes(among octets of no UTF-8)":             3786,
+		"TryParseNanosecondsBytes(among what it reads)":                  3786,
+		"TryParseNanosecondsBytes(cut at its end)":                       3786,
+		"TryParseNanosecondsBytes(whole)":                                3786,
+		"TryParseNanosecondsBytes(with room past it)":                    3786,
+		"TryParseNanosecondsRange(among no UTF-8)":                       3786,
+		"TryParseNanosecondsRange(among what it reads)":                  3786,
+		"TryParsePeriodValue(a string)":                                  2083,
+		"TryParsePeriodValueBytes(among octets of no UTF-8)":             2083,
+		"TryParsePeriodValueBytes(among what it reads)":                  2083,
+		"TryParsePeriodValueBytes(cut at its end)":                       2083,
+		"TryParsePeriodValueBytes(whole)":                                2083,
+		"TryParsePeriodValueBytes(with room past it)":                    2083,
+		"TryParsePeriodValueRange(among no UTF-8)":                       2083,
+		"TryParsePeriodValueRange(among what it reads)":                  2083,
+		"TryParseRange(among no UTF-8)":                                  23538,
+		"TryParseRange(among what it reads)":                             23538,
+		"TryParseSeconds(a string)":                                      4647,
+		"TryParseSecondsBytes(among octets of no UTF-8)":                 4647,
+		"TryParseSecondsBytes(among what it reads)":                      4647,
+		"TryParseSecondsBytes(cut at its end)":                           4647,
+		"TryParseSecondsBytes(whole)":                                    4647,
+		"TryParseSecondsBytes(with room past it)":                        4647,
+		"TryParseSecondsRange(among no UTF-8)":                           4647,
+		"TryParseSecondsRange(among what it reads)":                      4647,
+		"TryParseString(a string)":                                       23538,
+		"TryParseStringBytes(among octets of no UTF-8)":                  23538,
+		"TryParseStringBytes(among what it reads)":                       23538,
+		"TryParseStringBytes(cut at its end)":                            23538,
+		"TryParseStringBytes(whole)":                                     23538,
+		"TryParseStringBytes(with room past it)":                         23538,
+		"TryParseStringRange(among no UTF-8)":                            23538,
+		"TryParseStringRange(among what it reads)":                       23538,
+		"TryParseTimeValue(a string)":                                    5454,
+		"TryParseTimeValueBytes(among octets of no UTF-8)":               5454,
+		"TryParseTimeValueBytes(among what it reads)":                    5454,
+		"TryParseTimeValueBytes(cut at its end)":                         5454,
+		"TryParseTimeValueBytes(whole)":                                  5454,
+		"TryParseTimeValueBytes(with room past it)":                      5454,
+		"TryParseTimeValueRange(among no UTF-8)":                         5454,
+		"TryParseTimeValueRange(among what it reads)":                    5454,
+		"UnknownOffset":                                                  31,
+		"Valid(a string)":                                                23538,
+		"ValidBytes(among octets of no UTF-8)":                           23538,
+		"ValidBytes(among what it reads)":                                23538,
+		"ValidBytes(cut at its end)":                                     23538,
+		"ValidBytes(whole)":                                              23538,
+		"ValidBytes(with room past it)":                                  23538,
+		"ValidRange(among no UTF-8)":                                     23538,
+		"ValidRange(among what it reads)":                                23538,
+		"Writable":                                                       7828,
+		"Writable again":                                                 1914,
+		"WritableFields":                                                 4795,
+		"WritableFields again":                                           1128,
+		"WritableMonths":                                                 488,
+		"WritableMonths again":                                           108,
+		"WritableNanoseconds":                                            934,
+		"WritableNanoseconds again":                                      210,
+		"WritableSeconds":                                                1545,
+		"WritableSeconds again":                                          468,
+		"WritableString":                                                 21528,
+		"by NewDateFormat":                                               52678,
+		"by NewDateFormat with the reader's refusals":                    52678,
+		"by NewDateTimeFormat":                                           74118,
+		"by NewDateTimeFormat with the reader's refusals":                74118,
+		"by NewDurationFormat":                                           77616,
+		"by NewDurationFormat with the reader's refusals":                77616,
+		"by NewEpochSecondsFormat":                                       106863,
+		"by NewEpochSecondsFormat with the reader's refusals":            106863,
+		"by NewPeriodFormat":                                             43023,
+		"by NewPeriodFormat with the reader's refusals":                  43023,
+		"by NewTimeFormat":                                               92159,
+		"by NewTimeFormat with the reader's refusals":                    92159,
+		"by StandardDate":                                                47070,
+		"by StandardDateTime":                                            39124,
+		"by StandardDuration":                                            56532,
+		"by StandardEpochSeconds":                                        39960,
+		"by StandardPeriod":                                              29838,
+		"by StandardTime":                                                57327,
+		"read again":                                                     772,
+		"read again, nothing read":                                       136,
+		"read back":                                                      1988,
+		"NewDateFormat with the reader's read refusal alone":             6,
+		"NewDateFormat with the reader's write refusal alone":            6,
+		"NewDateTimeFormat with the reader's read refusal alone":         9,
+		"NewDateTimeFormat with the reader's write refusal alone":        9,
+		"NewDurationFormat with the reader's read refusal alone":         20,
+		"NewDurationFormat with the reader's write refusal alone":        20,
+		"NewEpochSecondsFormat with the reader's read refusal alone":     36,
+		"NewEpochSecondsFormat with the reader's write refusal alone":    36,
+		"NewPeriodFormat with the reader's read refusal alone":           17,
+		"NewPeriodFormat with the reader's write refusal alone":          17,
+		"NewTimeFormat with the reader's read refusal alone":             10,
+		"NewTimeFormat with the reader's write refusal alone":            10,
+		"by NewDateFormat with the reader's read refusal alone":          4518,
+		"by NewDateFormat with the reader's write refusal alone":         48160,
+		"by NewDateTimeFormat with the reader's read refusal alone":      7590,
+		"by NewDateTimeFormat with the reader's write refusal alone":     66528,
+		"by NewDurationFormat with the reader's read refusal alone":      4752,
+		"by NewDurationFormat with the reader's write refusal alone":     72864,
+		"by NewEpochSecondsFormat with the reader's read refusal alone":  7863,
+		"by NewEpochSecondsFormat with the reader's write refusal alone": 99000,
+		"by NewPeriodFormat with the reader's read refusal alone":        2559,
+		"by NewPeriodFormat with the reader's write refusal alone":       40464,
+		"by NewTimeFormat with the reader's read refusal alone":          8271,
+		"by NewTimeFormat with the reader's write refusal alone":         83888,
 	},
 }
 
