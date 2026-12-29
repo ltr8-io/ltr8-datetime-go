@@ -257,7 +257,21 @@ Each is easy to break silently; the test that holds it is named.
   `-2^63` nanoseconds has no text, refused for `MAGNITUDE` before any length (`TestDateTimeText`,
   `TestDateTimeTextOfNow`, `TestDurationText`, `TestString`, `TestMagnitudeComesBeforeTheLengths`).
   Each `Writable…` admits exactly what its `Append…` writes under `MinLength` and `MaxLength`
-  (`TestEachWritableAgreesWithItsWrite`).
+  (`TestEachWritableAgreesWithItsWrite`). A writer's reason comes before every option
+  (`TestAWritersReasonComesBeforeTheOptions`). A text read whose value's own text breaks a length
+  is read, its write refused for that length, and written by the format with the length lifted
+  (`TestASpellingOutOfBoundsIsWrittenWhenLifted`).
+- **What a caller hands a write is not trusted.** Every write and check of the five formats, of a
+  zero value, the extremes of each host type, a `time.Time` of any offset, fields that make no
+  value and a text that is no UTF-8, neither panics nor writes where its check says it does not; a
+  refused write answers `dst` as given, its length, contents and array, and writes nothing past its
+  length; what is written keeps what `dst` held and reads back as the value; and so of generated
+  values on both sides of every judgement (`TestAWriteOfAnyValueNeverPanics`,
+  `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets keeps no reference into the array
+  (`TestAReadOfOctetsKeepsNoReference`). An index counts the octets of the whole text, past a
+  character beyond U+FFFF and an octet that is no UTF-8 before the range
+  (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers what
+  one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
 - **`MarshalText` and `UnmarshalText` are the JSON of a `Date`, an `OffsetTime` and a `Period`**:
   the text; an error for a year that has none; a read to the default length, judged before the
   octets are copied; the receiver left as it was by a refusal; nothing kept of the octets; and
@@ -270,11 +284,12 @@ Each is easy to break silently; the test that holds it is named.
   places, and refuses a `time.Duration` (`TestJSONV2`, `TestJSONV2OfTheHostsTypes`).
 - **A read allocates only what it answers.** `Valid` allocates nothing, with the bytes counted
   beside the calls, for a text of each reason and each constraint (`TestValidAllocatesNothing`,
-  `TestValidOfAParserAllocatesNothing`); a read allocates nothing but the location of an offset
-  that is not a whole hour from -12 to +14, and a refusal its error; a write into a destination
-  with room allocates nothing, and one to nil once (`TestWhatAReadAllocates`,
-  `TestTheBytesOfAnOddOffset`). No array of a function is large enough to be `//go:noinline`: the
-  largest, a buffer of 40 octets, is on the stack.
+  `TestValidOfAParserAllocatesNothing`), and nor does a check of a write, of a value, its fields,
+  fields that make none, or a text (`TestAWriteCheckAllocatesNothing`); a read allocates nothing
+  but the location of an offset that is not a whole hour from -12 to +14, and a refusal its error;
+  a write into a destination with room allocates nothing, and one to nil once
+  (`TestWhatAReadAllocates`, `TestTheBytesOfAnOddOffset`). No array of a function is large enough
+  to be `//go:noinline`: the largest, a buffer of 40 octets, is on the stack.
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
   `TestConstraintMessages`). A refusal is the `*SyntaxError`, `*ConstraintError`, `*TextError` or
   `*RangeError` itself, never wrapped (`TestErrorsAreFoundByType`).

@@ -258,8 +258,12 @@ func (f *TimeFormat) Writable(t OffsetTime) bool {
 // WritableFields reports whether [TimeFormat.AppendFields] writes the fields.
 func (f *TimeFormat) WritableFields(hour, minute, second, nanosecond, offsetMinutes int,
 	unknownOffset bool) bool {
-	t, err := NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes, unknownOffset)
-	return err == nil && f.Writable(t)
+	f.check()
+	if timeFieldFault(hour, minute, second, nanosecond, offsetMinutes, unknownOffset) != "" {
+		return false
+	}
+	t, _ := NewOffsetTime(hour, minute, second, nanosecond, offsetMinutes, unknownOffset)
+	return f.Writable(t)
 }
 
 // WritableString reports whether [TimeFormat.AppendString] writes text, which is where

@@ -831,6 +831,15 @@ port at once, from an issue at the hub, which a pull request to one port cannot 
 [CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-datetime/blob/main/CONTRIBUTING.md) gives the
 policy in full.
 
+## Origin
+
+This port is written from the hub's documents,
+[`docs/surface.md`](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/surface.md) and
+[`docs/differences.md`](https://github.com/ltr8-io/ltr8-datetime/blob/main/docs/differences.md),
+its [conformance suite](https://github.com/ltr8-io/ltr8-datetime/tree/main/conformance/cases), and
+the texts of the standards it reads: RFC 3339 sections 4.3, 5.6 and 5.7 and its Appendix A, RFC
+9557 section 2.2, and XML Schema 1.1 Part 2 sections 3.3.6, 3.4.26 and 3.4.27 and its Appendix E.2.
+
 ## Licence
 
 Copyright (c) 2026, [Litterat Pty Ltd](https://litterat.io).
