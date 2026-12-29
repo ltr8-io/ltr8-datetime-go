@@ -261,17 +261,17 @@ Each is easy to break silently; the test that holds it is named.
   (`TestAWritersReasonComesBeforeTheOptions`). A text read whose value's own text breaks a length
   is read, its write refused for that length, and written by the format with the length lifted
   (`TestASpellingOutOfBoundsIsWrittenWhenLifted`).
-- **What a caller hands a write is not trusted.** Every write and check of the five formats, of a
-  zero value, the extremes of each host type, a `time.Time` of any offset, fields that make no
-  value and a text that is no UTF-8, neither panics nor writes where its check says it does not; a
-  refused write answers `dst` as given, its length, contents and array, and writes nothing past its
-  length; what is written keeps what `dst` held and reads back as the value; and so of generated
-  values on both sides of every judgement (`TestAWriteOfAnyValueNeverPanics`,
-  `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets keeps no reference into the array
-  (`TestAReadOfOctetsKeepsNoReference`). An index counts the octets of the whole text, past a
-  character beyond U+FFFF and an octet that is no UTF-8 before the range
-  (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers what
-  one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
+- **What a caller hands a write is not trusted.** Every write and check of the six formats, of a
+  zero value, the extremes of each host type, a `time.Time` of any offset or fraction, a count of
+  any `int64`, fields that make no value and a text that is no UTF-8, neither panics nor writes
+  where its check says it does not; a refused write answers `dst` as given, its length, contents
+  and array, and writes nothing past its length; what is written keeps what `dst` held and reads
+  back as the value; and so of generated values on both sides of every judgement
+  (`TestAWriteOfAnyValueNeverPanics`, `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets
+  keeps no reference into the array (`TestAReadOfOctetsKeepsNoReference`). An index counts the
+  octets of the whole text, past a character beyond U+FFFF and an octet that is no UTF-8 before the
+  range (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers
+  what one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
 - **`MarshalText` and `UnmarshalText` are the JSON of a `Date`, an `OffsetTime` and a `Period`**:
   the text; an error for a year that has none; a read to the default length, judged before the
   octets are copied; the receiver left as it was by a refusal; nothing kept of the octets; and

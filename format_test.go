@@ -986,8 +986,9 @@ func TestTheKindOfEachName(t *testing.T) {
 
 // The library's own refusal of a length holds the text's count in code points beside the bound, of
 // a read and of a write, whatever its size: a character beyond U+FFFF counts one, where it is four
-// octets. A text past four times the maximum in octets, which the judgement refuses unread, is
-// counted whole for the error. Every other constraint holds -1 for both.
+// octets, and so does each maximal subpart of octets that are no UTF-8. A text past four times the
+// maximum in octets, which the judgement refuses unread, is counted whole for the error. Every
+// other constraint holds -1 for both.
 func TestALengthRefusalHoldsTheCount(t *testing.T) {
 	const astral = "\U0001F600"
 	short, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(8))})
@@ -998,6 +999,8 @@ func TestALengthRefusalHoldsTheCount(t *testing.T) {
 		Max: new(int64(50))})
 	must(t, err)
 	long := "P" + strings.Repeat(astral, 64) + "Y"
+	// 1 + 40 + 30 + 1 code points: E2 82 is one maximal subpart, and ED A0 80 three.
+	illFormed := "P" + strings.Repeat("\xe2\x82", 40) + strings.Repeat("\xed\xa0\x80", 10) + "D"
 	huge := "PT" + strings.Repeat("0", 5000) + "1S"
 	for _, tc := range []struct {
 		name         string
@@ -1057,6 +1060,20 @@ func TestALengthRefusalHoldsTheCount(t *testing.T) {
 			_, err := count.AppendSeconds(nil, 7)
 			return err
 		}, datetime.ConstraintMinLength, 1, 4},
+		{"a read of octets that are no UTF-8, each maximal subpart one", func() error {
+			_, err := datetime.StandardDuration.ParseBytes([]byte(illFormed), 0, len(illFormed))
+			return err
+		}, datetime.ConstraintMaxLength, 72, 64},
+		{"a read of a range of them after a character beyond U+FFFF and an octet that is no UTF-8",
+			func() error {
+				text := astral + "\xff" + illFormed + "\xff"
+				_, err := datetime.StandardPeriod.ParseRange(text, 5, 5+len(illFormed))
+				return err
+			}, datetime.ConstraintMaxLength, 72, 64},
+		{"a write of a text that is no UTF-8", func() error {
+			_, err := datetime.StandardDuration.AppendString(nil, illFormed)
+			return err
+		}, datetime.ConstraintMaxLength, 72, 64},
 		{"a bound on the value, of a read", func() error {
 			_, err := count.ParseSeconds("5100")
 			return err

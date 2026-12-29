@@ -224,6 +224,23 @@ func periodWrites(f *datetime.PeriodFormat, name string, months int32) []aWrite 
 	}
 }
 
+func epochWrites(f *datetime.EpochSecondsFormat, name string, n int64) []aWrite {
+	return []aWrite{{fmt.Sprintf("%s AppendSeconds %d", name, n),
+		func(dst []byte) ([]byte, error) { return f.AppendSeconds(dst, n) },
+		func() bool { return f.WritableSeconds(n) },
+		func(s string) bool { again, err := f.ParseSeconds(s); return err == nil && again == n }}}
+}
+
+func epochTimeWrites(f *datetime.EpochSecondsFormat, name string, v time.Time) []aWrite {
+	return []aWrite{{fmt.Sprintf("%s Append %v", name, fieldsOfTime(v)),
+		func(dst []byte) ([]byte, error) { return f.Append(dst, v) },
+		func() bool { return f.Writable(v) },
+		func(s string) bool {
+			again, err := f.Parse(s)
+			return err == nil && again.Equal(v) && again.Location() == datetime.UnknownOffset()
+		}}}
+}
+
 // stringWrite is the write of a text as given, which appends the text exactly or refuses.
 func stringWrite(name, text string, appendString func([]byte, string) ([]byte, error),
 	writable func(string) bool) aWrite {
@@ -261,6 +278,7 @@ type askedFormats struct {
 	dateTime map[string]*datetime.DateTimeFormat
 	duration map[string]*datetime.DurationFormat
 	period   map[string]*datetime.PeriodFormat
+	count    map[string]*datetime.EpochSecondsFormat
 }
 
 func formatsToAsk(t *testing.T) askedFormats {
@@ -284,12 +302,18 @@ func formatsToAsk(t *testing.T) askedFormats {
 	pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: new(int64(3)),
 		MaxLength: new(int64(5)), Min: &plo, Max: &phi, MultipleOf: &pstep})
 	must(t, err)
+	co, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{AllowLeadingZeros: true,
+		MinLength: new(int64(2)), MaxLength: new(int64(12)), MaxDigits: new(int64(10)),
+		Min: new(int64(-999999999999999)), ExclusiveMax: new(int64(999999999999))})
+	must(t, err)
 	return askedFormats{
 		date:     map[string]*datetime.DateFormat{"StandardDate": datetime.StandardDate, "a date format of bounds": date},
 		time:     map[string]*datetime.TimeFormat{"StandardTime": datetime.StandardTime, "a time format of options": tm},
 		dateTime: map[string]*datetime.DateTimeFormat{"StandardDateTime": datetime.StandardDateTime, "a date-time format of options": dt},
 		duration: map[string]*datetime.DurationFormat{"StandardDuration": datetime.StandardDuration, "a duration format of options": du},
 		period:   map[string]*datetime.PeriodFormat{"StandardPeriod": datetime.StandardPeriod, "a period format of options": pe},
+		count: map[string]*datetime.EpochSecondsFormat{"StandardEpochSeconds": datetime.StandardEpochSeconds,
+			"a count format of options": co},
 	}
 }
 
@@ -391,6 +415,22 @@ func TestAWriteOfAnyValueNeverPanics(t *testing.T) {
 			writes = append(writes, stringWrite(name, s, f.AppendString, f.WritableString))
 		}
 	}
+	counts := []int64{0, -1, 7, math.MinInt64, math.MaxInt64, -62167219200, -62167219201, 253402300799,
+		253402300800, 999999999999, -999999999999999, -1000000000000000, 1e15}
+	for name, f := range fs.count {
+		for _, n := range counts {
+			writes = append(writes, epochWrites(f, name, n)...)
+		}
+		for _, v := range instants {
+			writes = append(writes, epochTimeWrites(f, name, v)...)
+		}
+		for _, v := range []time.Time{time.Unix(5, 1), time.Unix(-5, 999999999), time.Unix(0, 0).In(time.UTC)} {
+			writes = append(writes, epochTimeWrites(f, name, v)...)
+		}
+		for _, s := range append(untrustedTexts, "-0", "007", "-", "+1", "1.5", "0000000000000001") {
+			writes = append(writes, stringWrite(name, s, f.AppendString, f.WritableString))
+		}
+	}
 	wrote, refused := 0, 0
 	for _, w := range writes {
 		if askWrite(t, w) {
@@ -472,6 +512,14 @@ func TestAWriteCheckAgreesOverGeneratedValues(t *testing.T) {
 		for name, f := range fs.period {
 			ask(periodWrites(f, name, m))
 		}
+		count := seconds
+		if r.IntN(3) == 0 {
+			count = r.Int64()
+		}
+		for name, f := range fs.count {
+			ask(epochWrites(f, name, count))
+			ask(epochTimeWrites(f, name, instant))
+		}
 		if t.Failed() {
 			return
 		}
@@ -525,6 +573,13 @@ func TestAWriteCheckAllocatesNothing(t *testing.T) {
 		checks[name+" Writable"] = func() { sinkValid = f.Writable(datetime.NewPeriod(7)) }
 		checks[name+" WritableMonths"] = func() { sinkValid = f.WritableMonths(math.MinInt32) }
 		checks[name+" WritableString"] = func() { sinkValid = f.WritableString("P1Y\xff") }
+	}
+	for name, f := range fs.count {
+		checks[name+" WritableSeconds"] = func() { sinkValid = f.WritableSeconds(1779013800) }
+		checks[name+" WritableSeconds past"] = func() { sinkValid = f.WritableSeconds(math.MinInt64) }
+		checks[name+" Writable"] = func() { sinkValid = f.Writable(at) }
+		checks[name+" Writable of a fraction"] = func() { sinkValid = f.Writable(time.Unix(1, 5)) }
+		checks[name+" WritableString"] = func() { sinkValid = f.WritableString("0000000000000001") }
 	}
 	for name, check := range checks {
 		if got := allocs(check); got != 0 {
@@ -600,6 +655,18 @@ func TestAnIndexCountsTheOctetsOfTheWholeText(t *testing.T) {
 			_, e8 := datetime.ParsePeriodValueBytes(f, []byte(s), from, to, periodValue)
 			return []error{e1, e2, e3, e4, e5, e6, e7, e8}
 		}},
+		{"-00", datetime.ReasonDigit, 2, func(s string, from, to int) []error {
+			f := datetime.StandardEpochSeconds
+			_, e1 := f.ParseRange(s, from, to)
+			_, e2 := f.ParseBytes([]byte(s), from, to)
+			_, e3 := f.ParseStringRange(s, from, to)
+			_, e4 := f.ParseStringBytes([]byte(s), from, to)
+			_, e5 := f.ParseSecondsRange(s, from, to)
+			_, e6 := f.ParseSecondsBytes([]byte(s), from, to)
+			_, e7 := datetime.ParseEpochSecondsValueRange(f, s, from, to, func(n int64) int64 { return n })
+			_, e8 := datetime.ParseEpochSecondsValueBytes(f, []byte(s), from, to, func(n int64) int64 { return n })
+			return []error{e1, e2, e3, e4, e5, e6, e7, e8}
+		}},
 	} {
 		whole := before + tc.text + after
 		from, to := len(before), len(before)+len(tc.text)
@@ -624,6 +691,9 @@ func TestAReadOfOctetsKeepsNoReference(t *testing.T) {
 		},
 		"PT1H": func(b []byte) (string, error) { return datetime.StandardDuration.ParseStringBytes(b, 0, len(b)) },
 		"P1Y":  func(b []byte) (string, error) { return datetime.StandardPeriod.ParseStringBytes(b, 0, len(b)) },
+		"-1779013800": func(b []byte) (string, error) {
+			return datetime.StandardEpochSeconds.ParseStringBytes(b, 0, len(b))
+		},
 	} {
 		b := []byte(text)
 		got, err := read(b)
@@ -680,6 +750,13 @@ func TestAFormatIsSharedByGoroutines(t *testing.T) {
 			func() string { b, err := f.AppendMonths(nil, 18); return show(string(b), err) },
 			func() string { return fmt.Sprint(f.Valid("P3M"), f.WritableString("P1Y")) })
 	}
+	for _, f := range fs.count {
+		calls = append(calls,
+			func() string { return show(f.ParseSeconds("-1779013800")) },
+			func() string { return show(f.Parse("0000000000000001")) },
+			func() string { b, err := f.AppendSeconds(nil, 253402300800); return show(string(b), err) },
+			func() string { return fmt.Sprint(f.Valid("007"), f.Writable(time.Unix(1, 1))) })
+	}
 	want := make([]string, len(calls))
 	for i, call := range calls {
 		want[i] = call()
@@ -735,12 +812,25 @@ func TestAWritersReasonComesBeforeTheOptions(t *testing.T) {
 			t.Errorf("write %d: %v, want YEAR", i+1, err)
 		}
 	}
+	// A count with a fraction of a second under a MinLength its text would break and under a
+	// MaxDigits it would pass, as epoch-seconds-writing.options.29 and .30 state.
+	for _, o := range []datetime.EpochSecondsOptions{{MinLength: new(int64(30))}, {MaxDigits: new(int64(1))}} {
+		f, err := datetime.NewEpochSecondsFormat(o)
+		must(t, err)
+		v := time.Unix(1700000000, 500000000)
+		_, err = f.Append(nil, v)
+		var te *datetime.TextError
+		if !errors.As(err, &te) || te.Reason != datetime.TextReasonFraction || f.Writable(v) {
+			t.Errorf("a fraction under %+v: %v, want FRACTION", o, err)
+		}
+	}
 }
 
 // A spelling out of bounds: a text a format reads whose value's own text breaks a length of the
 // format is read, its write is refused for that length, and a format of the same options with
 // that length lifted, to the ceiling of 512 or left out, writes the value's text and reads it back
-// as the value. The cases are the hub's of its README's The length of a text.
+// as the value, the refusal holding the code points of the value's text as its count. The cases are
+// the hub's of its README's The length of a text.
 func TestASpellingOutOfBoundsIsWrittenWhenLifted(t *testing.T) {
 	type lengths struct{ least, most *int64 }
 	for _, tc := range []struct {
@@ -771,10 +861,16 @@ func TestASpellingOutOfBoundsIsWrittenWhenLifted(t *testing.T) {
 			lengths{new(int64(64)), nil}, lengths{nil, nil}, datetime.ConstraintMinLength, false},
 		{"choice-length-limit.period.first.2", "P000005M", "P5M", lengths{new(int64(8)), new(int64(8))},
 			lengths{nil, new(int64(8))}, datetime.ConstraintMinLength, true},
+		{"epoch-seconds-length.upper.10", strings.Repeat("0", 511) + "7", "7",
+			lengths{new(int64(512)), new(int64(512))}, lengths{nil, new(int64(512))}, datetime.ConstraintMinLength, false},
+		{"epoch-seconds-length.least.2", strings.Repeat("0", 63) + "7", "7", lengths{new(int64(64)), nil},
+			lengths{nil, nil}, datetime.ConstraintMinLength, false},
+		{"epoch-seconds-length.set.19", "007", "7", lengths{new(int64(3)), nil}, lengths{nil, nil},
+			datetime.ConstraintMinLength, false},
 	} {
 		lengthRefused := func(err error) bool {
 			var ce *datetime.ConstraintError
-			return errors.As(err, &ce) && ce.Constraint == tc.broken
+			return errors.As(err, &ce) && ce.Constraint == tc.broken && ce.Count == int64(len(tc.written))
 		}
 		if strings.HasPrefix(tc.id, "choice-length-limit.duration") {
 			step, most := 5*time.Second, 5*time.Second
@@ -811,6 +907,31 @@ func TestASpellingOutOfBoundsIsWrittenWhenLifted(t *testing.T) {
 				o.Max, o.MultipleOf = &most, &step
 			}
 			return o
+		}
+		if strings.HasPrefix(tc.id, "epoch-seconds") {
+			options := func(l lengths) datetime.EpochSecondsOptions {
+				return datetime.EpochSecondsOptions{AllowLeadingZeros: true, MinLength: l.least, MaxLength: l.most}
+			}
+			f, err := datetime.NewEpochSecondsFormat(options(tc.set))
+			must(t, err)
+			g, err := datetime.NewEpochSecondsFormat(options(tc.lifted))
+			must(t, err)
+			v, err := f.ParseSeconds(tc.input)
+			if err != nil {
+				t.Errorf("%s: the read is refused: %v", tc.id, err)
+				continue
+			}
+			_, e1 := f.AppendSeconds(nil, v)
+			_, e2 := f.Append(nil, time.Unix(v, 0))
+			if !lengthRefused(e1) || !lengthRefused(e2) || f.WritableSeconds(v) {
+				t.Errorf("%s: the write under the case's options: %v, %v, want %s", tc.id, e1, e2, tc.broken)
+			}
+			b, err := g.AppendSeconds(nil, v)
+			again, err2 := g.ParseSeconds(string(b))
+			if err != nil || string(b) != tc.written || err2 != nil || again != v {
+				t.Errorf("%s: the lifted format writes %q, %v, and reads it back as %v, %v", tc.id, b, err, again, err2)
+			}
+			continue
 		}
 		f, err := datetime.NewPeriodFormat(options(tc.set))
 		must(t, err)
