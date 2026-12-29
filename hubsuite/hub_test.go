@@ -813,12 +813,12 @@ func countCase(h *Hub, raw map[string]any, c *Case, out map[string]int) {
 		for i, form := range forms {
 			kind, isRange := form[0].(string), form[1].(bool)
 			octets := i >= len(whole)+len(ranged)*boolInt(isRanged)
-			suffix := ""
+			form := FormString
 			switch {
 			case octets:
-				suffix = "Bytes"
+				form = FormBytes
 			case isRange:
-				suffix = "Range"
+				form = FormRange
 			}
 			g := given{kind: kind, isOctets: octets, from: -1}
 			if isRange || octets {
@@ -826,7 +826,7 @@ func countCase(h *Hub, raw map[string]any, c *Case, out map[string]int) {
 			}
 			for _, r := range fa.Reads {
 				if r.asks(g) {
-					ask(r.Name+suffix+"("+kind+")", readers)
+					ask(r.formName(form)+"("+kind+")", readers)
 				}
 			}
 		}

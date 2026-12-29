@@ -935,8 +935,13 @@ func TestAFormIsNamedByItsFunction(t *testing.T) {
 			r.Name, r.Named = "Counted", names
 		}
 	}
-	if l := madeHub(t, named([3]string{"CodePoints", "", "CodePointsBytes"})).run(true, true, nil); !l.ok() {
+	h := madeHub(t, named([3]string{"CodePoints", "", "CodePointsBytes"}))
+	if l := h.run(true, true, nil); !l.ok() {
 		t.Error(l.text())
+	}
+	// The figures counted from the cases name each form by its function too.
+	if departs := countedDeparts(t, h); len(departs) > 0 {
+		t.Error(departs)
 	}
 	if faults := madeHub(t, named([3]string{"CodePointsBytes", "", "CodePointsBytes"})).faults; !holding(faults, "gives CodePoints as its form CodePointsBytes") {
 		t.Error(faults)
