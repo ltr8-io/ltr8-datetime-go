@@ -183,8 +183,10 @@ Each is easy to break silently; the test that holds it is named.
   `TestEachTableOfTheMadeUpReadmeIsHeldBothWays`, `TestTheListingIsHeldToTheReadmeBothWays`,
   `TestAMadeUpCheckoutAtAnotherCommitIsAFault`, `TestAMadeUpDifferenceIsHeldBothWays`,
   `TestEachExportIsAskedOrSetAside`, `TestWhatIsNotHeldIsListed`,
-  `TestARefusalOfAnotherPackageIsAFault`, `TestTheSurroundingsOfARangeAreHeld`). `suite_test.go`
-  reads the suite's texts for `host_test.go` and `independent_test.go`, and judges no case.
+  `TestARefusalOfAnotherPackageIsAFault`, `TestTheSurroundingsOfARangeAreHeld`,
+  `TestAQuestionTheShapeDoesNotAskIsAFault`, `TestEachArgumentTheShapeNamesIsHanded`).
+  `suite_test.go` reads the suite's texts for
+  `host_test.go` and `independent_test.go`, and judges no case.
 - **A text is read strictly, by this package**, by RFC 3339, XML Schema and the contract's order,
   and never by the host's reads. It is held to a second reading apart from the library: regular
   expressions of the ABNF and the lexical forms, and big integers for the values. Every date of

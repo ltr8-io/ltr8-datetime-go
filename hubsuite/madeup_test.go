@@ -614,7 +614,9 @@ func (f *CountFormat) appendCount(dst []byte, n int64) ([]byte, error) {
 		return madeRefusedWrite(dst, err)
 	}
 	if madeBug("write-drops-dst") {
-		return []byte(text), nil
+		out := append(dst, text...)
+		clear(out[:len(dst)])
+		return out, nil
 	}
 	return append(dst, text...), nil
 }

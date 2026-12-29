@@ -920,3 +920,40 @@ func TestTheSurroundingsOfARangeAreHeld(t *testing.T) {
 		}
 	}
 }
+
+// A question the reader asks that the case's shape does not ask is a fault of the case, as one it
+// leaves out is: the shape is held both ways.
+func TestAQuestionTheShapeDoesNotAskIsAFault(t *testing.T) {
+	more := func(a *Adapter) {
+		a.Formats["digit-name"].More = func(c *Case, ask *Asker) []string {
+			if _, err := ask.Call(CodePoints, ""); err != nil {
+				return []string{err.Error()}
+			}
+			return madeDigitName(c, ask)
+		}
+	}
+	faults := madeFaults(madeHub(t, more).run(false, true, nil))
+	if !slices.ContainsFunc(faults, func(f string) bool {
+		return strings.Contains(f, "the reader asked CodePoints, which the shape does not ask")
+	}) {
+		t.Fatal(faults)
+	}
+}
+
+// A caller refusal is handed each argument the shape names, by the names of the interface's
+// parameters: an interface whose parameter is named otherwise hands no text, and fails.
+func TestEachArgumentTheShapeNamesIsHanded(t *testing.T) {
+	h := madeHub(t)
+	read := reflect.TypeFor[CountReadRefusal]()
+	params := h.params[read]["Syntax"]
+	if len(params) == 0 || params[0] != "text" {
+		t.Fatalf("the parameters of Syntax are %v", params)
+	}
+	renamed := slices.Clone(params)
+	renamed[0] = "s"
+	h.params[read]["Syntax"] = renamed
+	faults := madeFaults(h.run(false, true, nil))
+	if !slices.ContainsFunc(faults, func(f string) bool { return strings.Contains(f, "the caller refusal Syntax was handed no text") }) {
+		t.Fatal(faults[:min(len(faults), 6)])
+	}
+}
