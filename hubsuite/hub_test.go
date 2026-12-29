@@ -1063,6 +1063,9 @@ func TestAGitCheckoutIsHeldByItsCommitAndItsStatus(t *testing.T) {
 	if h.pinHeld != "HELD: the checkout's HEAD is the pin, and its conformance/ is as that commit holds it" {
 		t.Fatal(h.pinHeld)
 	}
+	if !slices.Contains(portLine().notes, h.pinHeld) {
+		t.Fatal("the run's notes say not how the checkout was held")
+	}
 	held := func(dir string) []string { return openHub(portAdapter(), dir).checkoutFaults() }
 	same := filepath.Join(t.TempDir(), "same")
 	copyTree(t, h.root, same)

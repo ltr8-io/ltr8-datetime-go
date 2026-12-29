@@ -116,7 +116,10 @@ func (e *CountLimitError) Error() string {
 	return fmt.Sprintf("count: past the limit %s of %d at %d", e.Limit, e.Bound, e.Index)
 }
 
-type CountTextError struct{ Reason CountTextReason }
+type CountTextError struct {
+	Reason CountTextReason
+	held   any
+}
 
 func (e *CountTextError) Error() string { return "count: no text for " + string(e.Reason) }
 
@@ -163,6 +166,9 @@ func NewCountFormat(o CountOptions) (*CountFormat, error) {
 		refuse = func(s string) error { return fmt.Errorf("count: %w", errors.New(s)) }
 	}
 	if f.maxLength < 1 || f.maxLength > countCeiling || f.minLength < 0 || f.minLength > f.maxLength {
+		if madeBug("factory-beside") {
+			return f, refuse("count: the lengths admit nothing")
+		}
 		return nil, refuse("count: the lengths admit nothing")
 	}
 	if o.MaxDigits != nil && *o.MaxDigits < 1 {
@@ -288,6 +294,16 @@ func (r *madeCountRead) syntax(reason CountReason, index int) error {
 		e.held = r.octets
 	case madeBug("leak-octets-copy") && r.isBytes:
 		e.held = bytes.Clone(r.octets[r.from:r.to])
+	case madeBug("leak-run-bytes") && len(shown) >= 4:
+		e.held = []byte(shown[1:4])
+	case madeBug("leak-ints"):
+		var ints []int
+		for _, b := range []byte(shown) {
+			ints = append(ints, int(b))
+		}
+		e.held = ints
+	case madeBug("leak-map-value"):
+		e.held = map[string]string{"k": strings.Clone(shown)}
 	}
 	return e
 }
@@ -572,7 +588,7 @@ func (f *CountFormat) spell(n int64) (string, error) {
 		if w != nil {
 			return "", w.Unwritable(f.handedWriteFormat(), reason)
 		}
-		return "", &CountTextError{reason}
+		return "", &CountTextError{Reason: reason}
 	}
 	text := strconv.FormatInt(n, 10)
 	if madeBug("write-wrong") {
@@ -617,6 +633,9 @@ func (f *CountFormat) spell(n int64) (string, error) {
 func (f *CountFormat) appendCount(dst []byte, n int64) ([]byte, error) {
 	text, err := f.spell(n)
 	if err != nil {
+		if e, ok := err.(*CountTextError); ok && madeBug("write-holds-dst") {
+			e.held = dst[:cap(dst)]
+		}
 		return madeRefusedWrite(dst, err)
 	}
 	if madeBug("write-drops-dst") {
@@ -864,8 +883,15 @@ func PairText(key, value string) (string, error) {
 			if madeBug("pair-write-octets") {
 				err.(*PairSyntaxError).held, _ = hex.DecodeString(key)
 			}
+			if madeBug("pair-write-octets-message") {
+				octets, _ := hex.DecodeString(key)
+				madeHidden[err] = ": " + string(octets)
+			}
 			if madeBug("pair-write-leak") {
 				madeHidden[err] = ": " + value
+			}
+			if w, ok := err.(*PairSyntaxError).word.(*WordSyntaxError); ok && madeBug("pair-write-memory") {
+				w.held = value
 			}
 			if madeBug("pair-write-beside") {
 				return key + "=", err
