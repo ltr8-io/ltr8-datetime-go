@@ -1,15 +1,16 @@
 # ltr8-datetime-go - dates, times and durations
 
-A Go package, `datetime`, that reads RFC 3339's full-date, full-time and date-time and XML Schema
-1.1 Part 2's dayTimeDuration and yearMonthDuration, strictly, and writes one text for each, by a
-format of each form, which holds a read and a write of a duration or a period to a length and every
-value to bounds.
+A Go package, `datetime`, that reads RFC 3339's full-date, full-time and date-time, XML Schema 1.1
+Part 2's dayTimeDuration and yearMonthDuration, and a count of seconds from the epoch, strictly, and
+writes one text for each, by a format of each form, which holds a read and a write of a duration, a
+period or a count to a length and every value to bounds.
 
 `calendar.go` is the civil calendar in 64 bits. `scan.go` judges a text by the contract's order and
 answers a reason and an index, and allocates nothing. `date.go`, `offsettime.go`, `period.go`
 and `datetime.go` hold the values, `write.go` the texts, `options.go` what the formats share,
-`dateformat.go`, `timeformat.go`, `datetimeformat.go`, `durationformat.go` and
-`periodformat.go` each format's options, refusals and writes, and `errors.go` the library's own
+`dateformat.go`, `timeformat.go`, `datetimeformat.go`, `durationformat.go`,
+`periodformat.go` and `epochsecondsformat.go` each format's options, refusals and writes, the last
+its scan too, and `errors.go` the library's own
 refusals. `reads.go` is the fifteen reads of each format and its value functions, written by a
 script that is not kept here: a read of one format is the read of another but for its names, and
 an edit of one is made to each. It has one dependency, ltr8-unicode-units,
@@ -142,22 +143,25 @@ port of the project is ready, and with a patch when it is ready itself.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 1,451 of a count of seconds, which this
-  port has no format of yet, the 20 others of a lone surrogate, the 4 values of a duration past
-  2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the types cannot hold
-  (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE`, `MONTHS_RANGE` and
-  `epoch_seconds`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
+- **Every case of the hub's suite runs and passes**, but the 27 of a lone surrogate, the 4 values of
+  a duration past 2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the types
+  cannot hold (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE` and
+  `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
   `TestDurationText`, and the texts that read past either range are cases that run. It has `octets`
-  and runs those 488 of the five formats, the 8 of a year that the form cannot write, and the 7 that
-  state an option below 0. Each case is asked of every read in its three forms, a range in a larger
-  text beyond ASCII and the octets among them, of the format of its options and, where it has none,
-  of the standard one; of `AppendString`; and an accepted value of every write of the writer of its
-  reading and of the format of its options, into a destination with a byte before and room after,
-  which a refused write leaves as it was. The counts are asserted, by family, by format and in all,
-  and against the hub's README; the suite is at its pin (`TestTheSuiteIsAtItsPin`); a suite that is
-  not there fails, and `hubDirectory` never skips (`TestAMissingSuiteFails`); what is skipped is
-  what a declaration marks (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's
-  suite and knows nothing of dates, so that another port copies it.
+  and runs those 511, the 8 of a year that the form cannot write, the 15 of a fraction that a count
+  cannot write, and the 10 that state an option below 0. A count is read to its instant, its count
+  and its canonical text, and the date-time of the count where the case states one; its value is
+  judged by a read with the widest bounds, and a value past them, which no format writes, is refused
+  for its bound and its text is the host's `strconv` (`pastTheWidest`). Each case is asked of every
+  read in its three forms, a range in a larger text beyond ASCII and the octets among them, of the
+  format of its options and, where it has none, of the standard one; of `AppendString`; and an
+  accepted value of every write of the writer of its reading and of the format of its options, into
+  a destination with a byte before and room after, which a refused write leaves as it was. The
+  counts are asserted, by family, by format and in all, and against the hub's README; the suite is
+  at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never
+  skips (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
+  (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
+  dates, so that another port copies it.
 - **The reader fails what is wrong**: a planted wrong answer of each member a case can state, a
   refused text planted as accepted for each format, and each fault of the suite's shape, fail it
   through the function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
@@ -169,7 +173,12 @@ Each is easy to break silently; the test that holds it is named.
   offset, every text of up to six characters of the span alphabet, random texts, each valid text
   with each character replaced, every byte in each place, the suite's own texts, and `FuzzRead` ask
   both, and the number read is asserted (`TestEveryDate`, `TestEveryTime`, `TestEveryShortSpan`,
-  `TestRandomTexts`, `TestTheSecondReadingAgreesWithTheSuite`, `FuzzRead`).
+  `TestRandomTexts`, `TestTheSecondReadingAgreesWithTheSuite`, `FuzzRead`). A count is held to a
+  second reading of its own, of big integers, over every text of five characters of its alphabet
+  and random ones, under each reading of leading zeros and bounds on the digits; every count to the
+  widest bound is written as strconv writes it and read back, a count past it is refused for its
+  bound and never wraps, and its messages quote nothing (`TestACountAgainstASecondReading`,
+  `TestEveryCountIsWrittenAndReadAgain`, `TestACountsRefusalsQuoteNothing`).
 - **The refusal is the first fault in the contract's order**, the form before the fields: a date of
   any length is judged at its eleventh octet, a time at the end of its fraction. An index counts
   octets (`TestHub`, the families `first-fault` and `choice-fraction-length`;
@@ -181,8 +190,12 @@ Each is easy to break silently; the test that holds it is named.
   reads (`TestALengthRefusalStatesTheUnitAndTheLimit`). It is judged first, from the length in bytes
   alone where that settles it, a text of more than four times the maximum or of fewer bytes than the
   least, and read only between. The test maps memory that faults for every byte of such a text, so a
-  scan before the judgement or a count that reads it is a failed test and no crash
-  (`TestNoTextThatTheLengthRefusesIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`). It is built for
+  scan before the judgement or a count that reads it is a failed test and no crash, of the quiet
+  reads and the checks (`TestNoTextThatTheLengthRefusesIsRead`,
+  `TestTheGuardedTextFaultsWhereItIsRead`). The library's own refusal of a length counts the text
+  whole, since its `Count` is the text's length in code points beside its `Bound`, of a read, a
+  range, octets and a write alike, a character beyond U+FFFF one, and -1 for both on every other
+  constraint (`TestALengthRefusalHoldsTheCount`). It is built for
   darwin and linux, and holds `unsafe`, which no other file may.
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
@@ -251,17 +264,17 @@ Each is easy to break silently; the test that holds it is named.
   (`TestAWritersReasonComesBeforeTheOptions`). A text read whose value's own text breaks a length
   is read, its write refused for that length, and written by the format with the length lifted
   (`TestASpellingOutOfBoundsIsWrittenWhenLifted`).
-- **What a caller hands a write is not trusted.** Every write and check of the five formats, of a
-  zero value, the extremes of each host type, a `time.Time` of any offset, fields that make no
-  value and a text that is no UTF-8, neither panics nor writes where its check says it does not; a
-  refused write answers `dst` as given, its length, contents and array, and writes nothing past its
-  length; what is written keeps what `dst` held and reads back as the value; and so of generated
-  values on both sides of every judgement (`TestAWriteOfAnyValueNeverPanics`,
-  `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets keeps no reference into the array
-  (`TestAReadOfOctetsKeepsNoReference`). An index counts the octets of the whole text, past a
-  character beyond U+FFFF and an octet that is no UTF-8 before the range
-  (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers what
-  one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
+- **What a caller hands a write is not trusted.** Every write and check of the six formats, of a
+  zero value, the extremes of each host type, a `time.Time` of any offset or fraction, a count of
+  any `int64`, fields that make no value and a text that is no UTF-8, neither panics nor writes
+  where its check says it does not; a refused write answers `dst` as given, its length, contents
+  and array, and writes nothing past its length; what is written keeps what `dst` held and reads
+  back as the value; and so of generated values on both sides of every judgement
+  (`TestAWriteOfAnyValueNeverPanics`, `TestAWriteCheckAgreesOverGeneratedValues`). A read of octets
+  keeps no reference into the array (`TestAReadOfOctetsKeepsNoReference`). An index counts the
+  octets of the whole text, past a character beyond U+FFFF and an octet that is no UTF-8 before the
+  range (`TestAnIndexCountsTheOctetsOfTheWholeText`). One format shared by many goroutines answers
+  what one alone answers, and `go test -race` passes it (`TestAFormatIsSharedByGoroutines`).
 - **`MarshalText` and `UnmarshalText` are the JSON of a `Date`, an `OffsetTime` and a `Period`**:
   the text; an error for a year that has none; a read to the default length, judged before the
   octets are copied; the receiver left as it was by a refusal; nothing kept of the octets; and

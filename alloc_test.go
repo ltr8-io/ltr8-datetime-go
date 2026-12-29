@@ -262,6 +262,13 @@ func TestWhatAReadAllocates(t *testing.T) {
 		{"a duration appended to nil", func() { sinkBytes, sinkError = datetime.StandardDuration.Append(nil, time.Hour) }, 1},
 		{"a date-time refused", func() { sinkBytes, sinkError = datetime.StandardDateTime.Append(room[:0], farYear) }, 1},
 		{"a text written as it is", func() { sinkBytes, sinkError = datetime.StandardDuration.AppendString(room[:0], "PT1H") }, 0},
+		{"a count", func() { sinkInstant, sinkError = datetime.StandardEpochSeconds.Parse("1779013800") }, 0},
+		{"a count's seconds", func() { sinkSeconds, sinkError = datetime.StandardEpochSeconds.ParseSeconds("-62167219200") }, 0},
+		{"a refused count", func() { sinkSeconds, sinkError = datetime.StandardEpochSeconds.ParseSeconds("007") }, 1},
+		{"a count past its bound", func() { sinkSeconds, sinkError = datetime.StandardEpochSeconds.ParseSeconds("9000000000000000000") }, 1},
+		{"a count written", func() { sinkBytes, sinkError = datetime.StandardEpochSeconds.AppendSeconds(room[:0], -62167219200) }, 0},
+		{"an instant written as a count", func() { sinkBytes, sinkError = datetime.StandardEpochSeconds.Append(room[:0], sinkInstant) }, 0},
+		{"a count refused", func() { sinkBytes, sinkError = datetime.StandardEpochSeconds.AppendSeconds(room[:0], 1<<50) }, 1},
 	} {
 		if got := allocs(tc.call); got != tc.want {
 			t.Errorf("%s allocates %v times, want %v", tc.name, got, tc.want)
@@ -270,6 +277,8 @@ func TestWhatAReadAllocates(t *testing.T) {
 }
 
 var longText = "P" + strings.Repeat("0", 100) + "1M"
+
+var sinkSeconds int64
 
 // room is a destination with room for any text, and farYear a time.Time of a year the form cannot
 // write.

@@ -7,10 +7,10 @@ import "fmt"
 // which is [StandardPeriod].
 type PeriodOptions struct {
 	// MinLength admits a text of at least this many code points, 0 or more. Unset admits any
-	// length. A text of fewer octets than it is refused unread.
+	// length. A text of fewer octets than it is judged unread.
 	MinLength *int64
 	// MaxLength admits a text of at most this many code points, 1 to 512. Unset is 64. A text of
-	// more than four times it in octets is refused unread, and one between is counted.
+	// more than four times it in octets is judged unread, and one between is counted.
 	MaxLength *int64
 	// Min admits the period and the longer ones, by the signed months.
 	Min *Period
@@ -186,7 +186,7 @@ func judgePeriod[T text](f *PeriodFormat, part T) (int64, judged) {
 }
 
 // negativeText says whether the text of a period refused for a limit is negative, which names the
-// side of zero of the limit's figure. A text refused for its length is never read.
+// side of zero of the limit's figure. A text refused for its length is never read here.
 func negativeText[T text](part T, j judged) bool {
 	return j.kind == refusedLimit && len(part) > 0 && part[0] == '-'
 }
@@ -194,7 +194,8 @@ func negativeText[T text](part T, j judged) bool {
 func refusePeriodRead[T text](f *PeriodFormat, text T, from, to int, j judged) error {
 	negative := negativeText(text[from:to], j)
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatPeriod, negative, f.lengthFigure(j.constraint()))
+		return libraryError(j, from+j.index, whatPeriod, negative, f.lengthFigure(j.constraint()),
+			readCount(text[from:to], j))
 	}
 	s := handed(text, to)
 	switch j.kind {
@@ -214,7 +215,8 @@ func refusePeriodRead[T text](f *PeriodFormat, text T, from, to int, j judged) e
 // refuseWrite makes the error of a write refused, as [DurationFormat]'s does.
 func (f *PeriodFormat) refuseWrite(j judged, given string, made []byte, negative bool) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatPeriod, negative, f.lengthFigure(j.constraint()))
+		return libraryError(j, j.index, whatPeriod, negative, f.lengthFigure(j.constraint()),
+			writeCount(j, given, made))
 	}
 	switch j.kind {
 	case refusedLength:

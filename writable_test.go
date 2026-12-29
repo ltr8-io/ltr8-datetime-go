@@ -3,6 +3,7 @@ package datetime_test
 import (
 	"errors"
 	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -10,9 +11,9 @@ import (
 )
 
 // Each check of a write answers what its write does under MinLength and MaxLength: Writable,
-// WritableNanoseconds, WritableMonths and WritableString each admit exactly what Append,
-// AppendNanoseconds, AppendMonths and AppendString write, for values whose texts fall below, within
-// and past the lengths.
+// WritableNanoseconds, WritableMonths, WritableSeconds and WritableString each admit exactly what
+// Append, AppendNanoseconds, AppendMonths, AppendSeconds and AppendString write, for values whose
+// texts fall below, within and past the lengths.
 func TestEachWritableAgreesWithItsWrite(t *testing.T) {
 	du, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(5)), MaxLength: new(int64(8))})
 	must(t, err)
@@ -57,9 +58,34 @@ func TestEachWritableAgreesWithItsWrite(t *testing.T) {
 			periods.refused++
 		}
 	}
+	ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MinLength: new(int64(3)),
+		MaxLength: new(int64(5))})
+	must(t, err)
+	var counts tally
+	for _, n := range []int64{0, 7, -7, 100, -100, 99999, -9999, 100000, -99999, 253402300799} {
+		_, e1 := ep.AppendSeconds(nil, n)
+		at := time.Unix(n, 0)
+		_, e2 := ep.Append(nil, at)
+		if ep.WritableSeconds(n) != (e1 == nil) || ep.Writable(at) != (e2 == nil) || (e1 == nil) != (e2 == nil) {
+			t.Errorf("%d: WritableSeconds %v, AppendSeconds %v; Writable %v, Append %v", n, ep.WritableSeconds(n), e1,
+				ep.Writable(at), e2)
+		}
+		text := strconv.FormatInt(n, 10)
+		_, e3 := ep.AppendString(nil, text)
+		if ep.WritableString(text) != (e3 == nil) || (e3 == nil) != (e1 == nil) {
+			t.Errorf("%s: WritableString %v, AppendString %v, AppendSeconds %v", text, ep.WritableString(text), e3, e1)
+		}
+		if e1 == nil {
+			counts.written++
+		} else {
+			counts.refused++
+		}
+	}
 	// Each check is asked of both answers, so that one that answers always alike fails.
-	if durations.written == 0 || durations.refused == 0 || periods.written == 0 || periods.refused == 0 {
-		t.Errorf("the values do not reach both answers: durations %+v, periods %+v", durations, periods)
+	if durations.written == 0 || durations.refused == 0 || periods.written == 0 || periods.refused == 0 ||
+		counts.written == 0 || counts.refused == 0 {
+		t.Errorf("the values do not reach both answers: durations %+v, periods %+v, counts %+v", durations,
+			periods, counts)
 	}
 }
 

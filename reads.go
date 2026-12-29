@@ -719,14 +719,15 @@ func validDuration[T text](f *DurationFormat, part T) bool {
 // "PT" are refused as both standards refuse them.
 //
 // A text whose length breaks MinLength or MaxLength is refused first, for that: a text of more than
-// four times MaxLength in octets, or of fewer octets than MinLength, is refused unread, and one
-// between is counted. What the RFC and the schema admit and this library refuses is a fraction of
-// ten digits or more, and a duration of more than 2^63 - 1 nanoseconds either side of zero, which
-// no time.Duration holds. A duration that an option refuses is refused by the first of
-// FractionDigits, Min, ExclusiveMin, Max, ExclusiveMax and MultipleOf that it breaks. The refusal
-// is the format's DurationReadRefusal's, by default a [*SyntaxError], a [*LimitError] or a
-// [*ConstraintError], and the time.Duration beside it is 0. The standard library's
-// time.ParseDuration reads other texts, such as 1h30m0s, and none of these.
+// four times MaxLength in octets, or of fewer octets than MinLength, is judged unread, and one
+// between is counted as far as the judgement needs; the error counts it whole, for its Count. What
+// the RFC and the schema admit and this library refuses is a fraction of ten digits or more, and a
+// duration of more than 2^63 - 1 nanoseconds either side of zero, which no time.Duration holds. A
+// duration that an option refuses is refused by the first of FractionDigits, Min, ExclusiveMin,
+// Max, ExclusiveMax and MultipleOf that it breaks. The refusal is the format's
+// DurationReadRefusal's, by default a [*SyntaxError], a [*LimitError] or a [*ConstraintError], and
+// the time.Duration beside it is 0. The standard library's time.ParseDuration reads other texts,
+// such as 1h30m0s, and none of these.
 func (f *DurationFormat) Parse(text string) (time.Duration, error) {
 	return parseDuration(f, text,
 		0, len(text))
@@ -1178,4 +1179,269 @@ func TryParsePeriodValueRange[V any](f *PeriodFormat, text string, from, to int,
 func TryParsePeriodValueBytes[V any](f *PeriodFormat, text []byte, from, to int,
 	value func(months int32) V) (V, bool) {
 	return tryParsePeriodValue(f, text, from, to, value)
+}
+
+// ---- the reads of a count of seconds ----
+func parseEpochSeconds[T text](f *EpochSecondsFormat, text T, from, to int) (time.Time, error) {
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		return time.Time{}, refuseEpochSecondsRead(f, text, from, to, j)
+	}
+	return time.Unix(r, 0).In(unknownOffset), nil
+}
+
+func tryParseEpochSeconds[T text](f *EpochSecondsFormat, text T, from, to int) (time.Time, bool) {
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		return time.Time{}, false
+	}
+	return time.Unix(r, 0).In(unknownOffset), true
+}
+func parseEpochSecondsSeconds[T text](f *EpochSecondsFormat, text T, from, to int) (int64, error) {
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		return 0, refuseEpochSecondsRead(f, text, from, to, j)
+	}
+	return r, nil
+}
+
+func tryParseEpochSecondsSeconds[T text](f *EpochSecondsFormat, text T, from, to int) (int64,
+	bool) {
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		return 0, false
+	}
+	return r, true
+}
+func parseEpochSecondsString[T text](f *EpochSecondsFormat, text T, from, to int) (string, error) {
+	part := ranged(text, from, to)
+	if _, j := judgeEpochSeconds(f, part); !j.ok() {
+		return "", refuseEpochSecondsRead(f, text, from, to, j)
+	}
+	return whole(part), nil
+}
+
+func tryParseEpochSecondsString[T text](f *EpochSecondsFormat, text T, from, to int) (string,
+	bool) {
+	part := ranged(text, from, to)
+	if _, j := judgeEpochSeconds(f, part); !j.ok() {
+		return "", false
+	}
+	return whole(part), true
+}
+
+func validEpochSeconds[T text](f *EpochSecondsFormat, part T) bool {
+	_, j := judgeEpochSeconds(f, part)
+	return j.ok()
+}
+
+// Parse reads text as a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted, as
+// POSIX counts them, and a negative count as RFC 9651 section 3.3.7 reads one: an optional "-" and
+// one or more of "0" to "9", with no "+", no fraction, no exponent and no leading "0" unless
+// AllowLeadingZeros is set. "-0" is 0. It answers the instant as a time.Time in [UnknownOffset],
+// since a count names no offset, which [DateTimeFormat.Append] writes with "Z" under the default
+// [ZReading].
+//
+// A text whose length breaks MinLength or MaxLength is refused first, for that, as
+// [DurationFormat.Parse] judges it; then a text not of the form, or of more digits than MaxDigits,
+// for [ReasonDigit] at the first character that no text of the format holds there; then a count
+// outside the bounds, which are the years 0000 to 9999 where no bound of a side is set, for Min,
+// ExclusiveMin, Max or ExclusiveMax. A text of more digits than any bound reaches is refused for
+// its bound, whatever its digits, and never wraps. The refusal is the format's
+// EpochSecondsReadRefusal's, by default a [*SyntaxError] or a [*ConstraintError], and the time.Time
+// beside it is the zero one. A count meets no limit.
+func (f *EpochSecondsFormat) Parse(text string) (time.Time, error) {
+	return parseEpochSeconds(f,
+		text, 0, len(text))
+}
+
+// ParseRange reads text[from:to] as [EpochSecondsFormat.Parse] reads a text. An index of a refusal
+// counts from the start of text, and not from from. A range out of order or past len(text) panics,
+// with the library's message.
+func (f *EpochSecondsFormat) ParseRange(text string, from, to int) (time.Time, error) {
+	return parseEpochSeconds(f, text, from, to)
+}
+
+// ParseBytes reads text[from:to] as [EpochSecondsFormat.Parse] reads a text. It judges the octets
+// where they are, with no copy, and an index counts octets from the start of text. A range out of
+// order or past len(text) panics, though it be within cap(text).
+func (f *EpochSecondsFormat) ParseBytes(text []byte, from, to int) (time.Time, error) {
+	return parseEpochSeconds(f, text, from, to)
+}
+
+// TryParse reads text as [EpochSecondsFormat.Parse] does, and answers false where Parse refuses,
+// with the value Parse answers beside a refusal. It calls no refusal and makes no error.
+func (f *EpochSecondsFormat) TryParse(text string) (time.Time,
+	bool) {
+	return tryParseEpochSeconds(f, text, 0, len(text))
+}
+
+// TryParseRange reads text[from:to] as [EpochSecondsFormat.ParseRange] does, and answers false
+// where it refuses.
+func (f *EpochSecondsFormat) TryParseRange(text string, from, to int) (time.Time, bool) {
+	return tryParseEpochSeconds(f, text, from, to)
+}
+
+// TryParseBytes reads text[from:to] as [EpochSecondsFormat.ParseBytes] does, and answers false
+// where it refuses.
+func (f *EpochSecondsFormat) TryParseBytes(text []byte, from, to int) (time.Time, bool) {
+	return tryParseEpochSeconds(f, text, from, to)
+}
+
+// ParseSeconds reads text as [EpochSecondsFormat.Parse] does, judged alike, and answers the count
+// of seconds. It allocates nothing but a refusal's error. Beside a refusal it is 0.
+func (f *EpochSecondsFormat) ParseSeconds(text string) (int64, error) {
+	return parseEpochSecondsSeconds(f, text, 0, len(text))
+}
+
+// ParseSecondsRange reads text[from:to] as [EpochSecondsFormat.ParseSeconds] reads a text, an index
+// counting from the start of text.
+func (f *EpochSecondsFormat) ParseSecondsRange(text string, from, to int) (int64, error) {
+	return parseEpochSecondsSeconds(f, text, from, to)
+}
+
+// ParseSecondsBytes reads text[from:to] as [EpochSecondsFormat.ParseSeconds] reads a text, judging
+// the octets where they are.
+func (f *EpochSecondsFormat) ParseSecondsBytes(text []byte, from, to int) (int64, error) {
+	return parseEpochSecondsSeconds(f, text, from, to)
+}
+
+// TryParseSeconds reads text as [EpochSecondsFormat.ParseSeconds] does, and answers false where it
+// refuses.
+func (f *EpochSecondsFormat) TryParseSeconds(text string) (int64, bool) {
+	return tryParseEpochSecondsSeconds(f, text, 0, len(text))
+}
+
+// TryParseSecondsRange reads text[from:to] as [EpochSecondsFormat.ParseSecondsRange] does, and
+// answers false where it refuses.
+func (f *EpochSecondsFormat) TryParseSecondsRange(text string, from, to int) (int64, bool) {
+	return tryParseEpochSecondsSeconds(f, text, from, to)
+}
+
+// TryParseSecondsBytes reads text[from:to] as [EpochSecondsFormat.ParseSecondsBytes] does, and
+// answers false where it refuses.
+func (f *EpochSecondsFormat) TryParseSecondsBytes(text []byte, from, to int) (int64, bool) {
+	return tryParseEpochSecondsSeconds(f, text, from, to)
+}
+
+// ParseString reads text as [EpochSecondsFormat.Parse] does, judged by every option alike, and
+// answers the text as it was given, the same string.
+func (f *EpochSecondsFormat) ParseString(text string) (string, error) {
+	return parseEpochSecondsString(f, text, 0, len(text))
+}
+
+// ParseStringRange reads text[from:to] as [EpochSecondsFormat.ParseString] does, and answers that
+// slice of the text.
+func (f *EpochSecondsFormat) ParseStringRange(text string, from, to int) (string, error) {
+	return parseEpochSecondsString(f, text, from, to)
+}
+
+// ParseStringBytes reads text[from:to] as [EpochSecondsFormat.ParseString] does, and answers its
+// octets as a new string.
+func (f *EpochSecondsFormat) ParseStringBytes(text []byte, from, to int) (string, error) {
+	return parseEpochSecondsString(f, text, from, to)
+}
+
+// TryParseString reads text as [EpochSecondsFormat.ParseString] does, and answers false where it
+// refuses.
+func (f *EpochSecondsFormat) TryParseString(text string) (string, bool) {
+	return tryParseEpochSecondsString(f, text, 0, len(text))
+}
+
+// TryParseStringRange reads text[from:to] as [EpochSecondsFormat.ParseStringRange] does, and
+// answers false where it refuses.
+func (f *EpochSecondsFormat) TryParseStringRange(text string, from, to int) (string, bool) {
+	return tryParseEpochSecondsString(f, text, from, to)
+}
+
+// TryParseStringBytes reads text[from:to] as [EpochSecondsFormat.ParseStringBytes] does, and
+// answers false where it refuses.
+func (f *EpochSecondsFormat) TryParseStringBytes(text []byte, from, to int) (string, bool) {
+	return tryParseEpochSecondsString(f, text, from, to)
+}
+
+// Valid reports whether [EpochSecondsFormat.Parse] reads text. It allocates nothing and calls no
+// refusal, for a text that is refused as for one that is read.
+func (f *EpochSecondsFormat) Valid(text string) bool { return validEpochSeconds(f, text) }
+
+// ValidRange reports whether [EpochSecondsFormat.ParseRange] reads text[from:to].
+func (f *EpochSecondsFormat) ValidRange(text string, from,
+	to int) bool {
+	return validEpochSeconds(f, ranged(text, from, to))
+}
+
+// ValidBytes reports whether [EpochSecondsFormat.ParseBytes] reads text[from:to].
+func (f *EpochSecondsFormat) ValidBytes(text []byte, from,
+	to int) bool {
+	return validEpochSeconds(f, ranged(text, from, to))
+}
+
+func parseEpochSecondsValue[T text, V any](f *EpochSecondsFormat, text T, from, to int,
+	value func(seconds int64) V) (V, error) {
+	if value == nil {
+		panic("datetime: the value function is nil")
+	}
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		var zero V
+		return zero, refuseEpochSecondsRead(f, text, from, to, j)
+	}
+	return value(r), nil
+}
+
+func tryParseEpochSecondsValue[T text, V any](f *EpochSecondsFormat, text T, from, to int,
+	value func(seconds int64) V) (V, bool) {
+	if value == nil {
+		panic("datetime: the value function is nil")
+	}
+	r, j := judgeEpochSeconds(f, ranged(text, from, to))
+	if !j.ok() {
+		var zero V
+		return zero, false
+	}
+	return value(r), true
+}
+
+// ParseEpochSecondsValue reads text as [EpochSecondsFormat.Parse] does, and answers what the value
+// function makes of the count of seconds, within the format's bounds. The function is called once,
+// after the whole text is judged, and never for a text refused; beside a refusal the value is V's
+// zero. A nil function panics.
+func ParseEpochSecondsValue[V any](f *EpochSecondsFormat, text string,
+	value func(seconds int64) V) (V, error) {
+	return parseEpochSecondsValue(f, text, 0, len(text), value)
+}
+
+// ParseEpochSecondsValueRange reads text[from:to] as [ParseEpochSecondsValue] reads a text, an
+// index counting from the start of text.
+func ParseEpochSecondsValueRange[V any](f *EpochSecondsFormat, text string, from, to int,
+	value func(seconds int64) V) (V, error) {
+	return parseEpochSecondsValue(f, text, from, to, value)
+}
+
+// ParseEpochSecondsValueBytes reads text[from:to] as [ParseEpochSecondsValue] reads a text, judging
+// the octets where they are.
+func ParseEpochSecondsValueBytes[V any](f *EpochSecondsFormat, text []byte, from, to int,
+	value func(seconds int64) V) (V, error) {
+	return parseEpochSecondsValue(f, text, from, to, value)
+}
+
+// TryParseEpochSecondsValue reads text as [ParseEpochSecondsValue] does, and answers false where it
+// refuses, never calling the function then.
+func TryParseEpochSecondsValue[V any](f *EpochSecondsFormat, text string,
+	value func(seconds int64) V) (V, bool) {
+	return tryParseEpochSecondsValue(f, text, 0, len(text), value)
+}
+
+// TryParseEpochSecondsValueRange reads text[from:to] as [ParseEpochSecondsValueRange] does, and
+// answers false where it refuses.
+func TryParseEpochSecondsValueRange[V any](f *EpochSecondsFormat, text string, from, to int,
+	value func(seconds int64) V) (V, bool) {
+	return tryParseEpochSecondsValue(f, text, from, to, value)
+}
+
+// TryParseEpochSecondsValueBytes reads text[from:to] as [ParseEpochSecondsValueBytes] does, and
+// answers false where it refuses.
+func TryParseEpochSecondsValueBytes[V any](f *EpochSecondsFormat, text []byte, from, to int,
+	value func(seconds int64) V) (V, bool) {
+	return tryParseEpochSecondsValue(f, text, from, to, value)
 }

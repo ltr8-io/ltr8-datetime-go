@@ -21,6 +21,7 @@ func TestARangePastLenPanicsThoughWithinCap(t *testing.T) {
 	}
 	sd, st, sdt, sdu, sp := datetime.StandardDate, datetime.StandardTime, datetime.StandardDateTime,
 		datetime.StandardDuration, datetime.StandardPeriod
+	se := datetime.StandardEpochSeconds
 	reads := []read{
 		{"DateFormat.ParseBytes", "2026-01-01", func(b []byte, f, t int) { _, _ = sd.ParseBytes(b, f, t) }},
 		{"DateFormat.TryParseBytes", "2026-01-01", func(b []byte, f, t int) { _, _ = sd.TryParseBytes(b, f, t) }},
@@ -67,6 +68,19 @@ func TestARangePastLenPanicsThoughWithinCap(t *testing.T) {
 		{"PeriodFormat.ValidBytes", "P1Y", func(b []byte, f, t int) { sp.ValidBytes(b, f, t) }},
 		{"ParsePeriodValueBytes", "P1Y", func(b []byte, f, t int) { _, _ = datetime.ParsePeriodValueBytes(sp, b, f, t, periodValue) }},
 		{"TryParsePeriodValueBytes", "P1Y", func(b []byte, f, t int) { _, _ = datetime.TryParsePeriodValueBytes(sp, b, f, t, periodValue) }},
+		{"EpochSecondsFormat.ParseBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.ParseBytes(b, f, t) }},
+		{"EpochSecondsFormat.TryParseBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.TryParseBytes(b, f, t) }},
+		{"EpochSecondsFormat.ParseSecondsBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.ParseSecondsBytes(b, f, t) }},
+		{"EpochSecondsFormat.TryParseSecondsBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.TryParseSecondsBytes(b, f, t) }},
+		{"EpochSecondsFormat.ParseStringBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.ParseStringBytes(b, f, t) }},
+		{"EpochSecondsFormat.TryParseStringBytes", "1779013800", func(b []byte, f, t int) { _, _ = se.TryParseStringBytes(b, f, t) }},
+		{"EpochSecondsFormat.ValidBytes", "1779013800", func(b []byte, f, t int) { se.ValidBytes(b, f, t) }},
+		{"ParseEpochSecondsValueBytes", "1779013800", func(b []byte, f, t int) {
+			_, _ = datetime.ParseEpochSecondsValueBytes(se, b, f, t, func(s int64) int64 { return s })
+		}},
+		{"TryParseEpochSecondsValueBytes", "1779013800", func(b []byte, f, t int) {
+			_, _ = datetime.TryParseEpochSecondsValueBytes(se, b, f, t, func(s int64) int64 { return s })
+		}},
 	}
 	for _, r := range reads {
 		b := capped(r.full, 2)

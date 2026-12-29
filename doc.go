@@ -1,5 +1,5 @@
 // Package datetime reads and writes a date, a time with its offset, a date-time, a duration and a
-// period, as RFC 3339 and XML Schema 1.1 Part 2 have them.
+// period, as RFC 3339 and XML Schema 1.1 Part 2 have them, and a count of seconds from the epoch.
 //
 // A date, a time and a date-time are RFC 3339 section 5.6's full-date, full-time and date-time. A
 // duration is XML Schema's dayTimeDuration, with RFC 3339 Appendix A's week. A period is XML
@@ -11,10 +11,13 @@
 // and a period ([Period]) are types of the library, since the standard library has none that
 // holds them as they were written.
 //
-// Each form has a format: [DateFormat], [TimeFormat], [DateTimeFormat], [DurationFormat] and
-// [PeriodFormat]. A format is made of options by its constructor, such as [NewDurationFormat], and
-// [StandardDate], [StandardTime], [StandardDateTime], [StandardDuration] and [StandardPeriod]
-// are the formats of no option. A format reads a whole text, a range of one, or a range of octets,
+// Each form has a format: [DateFormat], [TimeFormat], [DateTimeFormat], [DurationFormat],
+// [PeriodFormat] and [EpochSecondsFormat]. A format is made of options by its constructor, such as
+// [NewDurationFormat], and [StandardDate], [StandardTime], [StandardDateTime],
+// [StandardDuration], [StandardPeriod] and [StandardEpochSeconds] are the formats of no option. A
+// count of seconds is POSIX's, from 1970-01-01T00:00:00Z with no leap second, its text an optional
+// "-" and digits, and is read to the [time.Time] of its instant in [UnknownOffset]
+// (ltr8-io/ltr8-datetime#58). A format reads a whole text, a range of one, or a range of octets,
 // with Parse, ParseRange and ParseBytes, and writes a value with Append. A read refuses a text that
 // is none with a [*SyntaxError] that says why and where, with a [*LimitError] where it is past a
 // limit, and with a [*ConstraintError] that names the option that a text or a value breaks. A write
@@ -35,9 +38,11 @@
 // stands. A read of a range of a larger text judges the range alone, and an index counts from the
 // start of the whole text.
 //
-// A duration's and a period's text is held to a length, 64 code points by default, which a format
-// raises to 512 at most. The length is counted in code points, by ltr8-unicode-units, and is
-// judged before any octet of the text is read where the text's length in bytes settles it.
+// A duration's, a period's and a count's text is held to a length, 64 code points by default, which
+// a format raises to 512 at most. The length is counted in code points, by ltr8-unicode-units, and
+// is judged before any octet of the text is read where the text's length in bytes settles it. The
+// refusal of a length, a [*ConstraintError], holds the text's length in code points beside the
+// bound, so a read that makes one counts the text whole; Valid and the quiet reads do not.
 //
 // This is the Go port of ltr8-datetime, a library that answers alike in several languages:
 // https://github.com/ltr8-io/ltr8-datetime.

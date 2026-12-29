@@ -249,6 +249,53 @@ func ExamplePeriodReadRefusal() {
 	// field "P1D": COMPONENT at 2
 }
 
+func ExampleEpochSecondsFormat_Parse() {
+	t, err := datetime.StandardEpochSeconds.Parse("1779013800")
+	fmt.Println(t.UTC().Format(time.RFC3339), t.Location() == datetime.UnknownOffset(), err)
+	seconds, err := datetime.StandardEpochSeconds.ParseSeconds("-1")
+	fmt.Println(seconds, err)
+
+	// A count names no offset, so a date-time format writes its instant with the unknown offset.
+	out, _ := datetime.StandardDateTime.Append(nil, t)
+	fmt.Println(string(out))
+
+	// No leading zero is read unless a format allows it, and the years are 0000 to 9999.
+	_, err = datetime.StandardEpochSeconds.Parse("007")
+	fmt.Println(err)
+	_, err = datetime.StandardEpochSeconds.Parse("253402300800")
+	fmt.Println(err)
+	// Output:
+	// 2026-05-17T10:30:00Z true <nil>
+	// -1 <nil>
+	// 2026-05-17T10:30:00Z
+	// datetime: not a count of seconds: a character that no count holds there, at byte 1
+	// datetime: the value is after Max
+}
+
+func ExampleNewEpochSecondsFormat() {
+	// RFC 9651's Date after its "@": leading zeros, at most fifteen digits, and the widest bounds.
+	sf, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{AllowLeadingZeros: true,
+		MaxDigits: new(int64(15)), Min: new(int64(-999999999999999)), Max: new(int64(999999999999999))})
+	if err != nil {
+		panic(err)
+	}
+	seconds, err := sf.ParseSeconds("0001659578233")
+	fmt.Println(seconds, err)
+	_, err = sf.ParseSeconds("1000000000000000")
+	fmt.Println(err)
+
+	// A count is written with no leading zero, and an instant with a fraction is refused, not cut.
+	out, err := sf.AppendSeconds(nil, seconds)
+	fmt.Println(string(out), err)
+	_, err = sf.Append(nil, time.UnixMilli(1500))
+	fmt.Println(err)
+	// Output:
+	// 1659578233 <nil>
+	// datetime: not a count of seconds: a character that no count holds there, at byte 15
+	// 1659578233 <nil>
+	// datetime: the instant has a fraction of a second, which a count of seconds cannot write
+}
+
 // The README's examples are these, which run: a block of the README that no example holds fails.
 func TestReadmeExamplesAreRun(t *testing.T) {
 	source, err := os.ReadFile("example_test.go")

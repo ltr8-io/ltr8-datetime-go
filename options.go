@@ -201,8 +201,8 @@ func lengthBroken[T text](least, most int64, s T) (Constraint, bool) {
 	return "", false
 }
 
-// codePoints counts a text as its length is judged. Only a refusal handed to a caller's refusal
-// counts the whole text.
+// codePoints counts a text whole, for a refusal of its length: the library's error and a caller's
+// Length. No judgement calls it.
 func codePoints[T text](s T) int64 {
 	if v, ok := any(s).(string); ok {
 		return int64(units.CodePointsInString(v))
@@ -262,6 +262,24 @@ func lengthOf(given string, made []byte) int64 {
 	return codePoints(given)
 }
 
+// readCount is the count of a library's error of a read: the length in code points of the text
+// read where the read is refused for its length, which counts the text whole, and -1 where not.
+func readCount[T text](s T, j judged) int64 {
+	if j.kind != refusedLength {
+		return -1
+	}
+	return codePoints(s)
+}
+
+// writeCount is the count of a library's error of a write, as readCount is of a read, of the text
+// the write would have written.
+func writeCount(j judged, given string, made []byte) int64 {
+	if j.kind != refusedLength {
+		return -1
+	}
+	return lengthOf(given, made)
+}
+
 // answered is the error a caller's refusal answered, which is never nil.
 func answered(err error, refusal, method string) error {
 	if err == nil {
@@ -310,14 +328,15 @@ func scanned(reason Reason, index int) judged {
 	return judged{kind: refusedSyntax, word: string(reason), index: index}
 }
 
-// libraryError is the library's own error of a refusal, which holds nothing of the text: index is
-// into the text given, negative says that a period's text is, and figure is the bound of a length.
-func libraryError(j judged, index int, what string, negative bool, figure int64) error {
+// libraryError is the library's own error of a refusal, which holds nothing of the text but its
+// length: index is into the text given, negative says that a period's text is, figure is the bound
+// of a length and count the text's length in code points, which readCount and writeCount make.
+func libraryError(j judged, index int, what string, negative bool, figure, count int64) error {
 	switch j.kind {
 	case refusedLength:
-		return &ConstraintError{Constraint: j.constraint(), Bound: figure}
+		return &ConstraintError{Constraint: j.constraint(), Count: count, Bound: figure}
 	case refusedBound, refusedFraction:
-		return &ConstraintError{Constraint: j.constraint(), Bound: -1}
+		return &ConstraintError{Constraint: j.constraint(), Count: -1, Bound: -1}
 	case refusedUnwritable:
 		return &TextError{Reason: j.unwritable()}
 	case refusedDigits:

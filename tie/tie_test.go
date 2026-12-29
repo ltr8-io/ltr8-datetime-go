@@ -68,6 +68,10 @@ func TestAFieldBindsByShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	leading, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{AllowLeadingZeros: true})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		format  any
 		typ     reflect.Type
@@ -83,6 +87,8 @@ func TestAFieldBindsByShape(t *testing.T) {
 		{datetime.StandardDuration, reflect.TypeFor[int64](), "P1DT1S", int64(86401e9), "PT24H1S"},
 		{datetime.StandardPeriod, reflect.TypeFor[datetime.Period](), "P18M", datetime.NewPeriod(18), "P1Y6M"},
 		{datetime.StandardPeriod, reflect.TypeFor[int32](), "-P1Y", int32(-12), "-P1Y"},
+		{datetime.StandardEpochSeconds, reflect.TypeFor[time.Time](), "1779013800", nil, "1779013800"},
+		{leading, reflect.TypeFor[int64](), "-007", int64(-7), "-7"},
 	} {
 		b := bind(t, tc.format, tc.typ)
 		got, err := call(b.read, tc.text)

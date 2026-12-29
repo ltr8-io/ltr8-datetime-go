@@ -69,6 +69,7 @@ func BenchmarkRead(b *testing.B) {
 		{"duration of 64 code points", "PT" + strings.Repeat("0", 60) + "1S", parseDuration},
 		{"period", "P1Y6M", parsePeriod},
 		{"period of 64 code points", "P" + strings.Repeat("0", 61) + "1M", parsePeriod},
+		{"count of seconds", "1779013800", parseEpochSeconds},
 	} {
 		b.Run(tc.name, func(b *testing.B) { benchParse(b, tc.text, tc.read) })
 	}
@@ -147,7 +148,26 @@ func BenchmarkTooLong(b *testing.B) {
 			benchSink = parser.Valid(wide)
 		}
 	})
+	// The library's own error holds the text's count, so Parse counts a text refused for its length
+	// whole, where Valid reads none of it. The count's cost is the text's: ASCII, characters of two
+	// to four octets, and ill-formed octets, each maximal subpart of which counts one.
+	for _, tc := range []struct{ name, text string }{
+		{"ASCII", "PT" + strings.Repeat("0", 1<<20-3) + "S"},
+		{"characters of two to four octets", "P" + strings.Repeat("é€😀", (1<<20)/9) + "Y"},
+		{"ill-formed octets", "P" + strings.Repeat("\xff", 1<<20-2) + "Y"},
+	} {
+		if _, err := datetime.StandardPeriod.Parse(tc.text); err == nil {
+			b.Fatal("a text past the default is read")
+		}
+		b.Run("1 MiB of "+tc.name+", Parse", func(b *testing.B) {
+			for b.Loop() {
+				_, benchError = datetime.StandardPeriod.Parse(tc.text)
+			}
+		})
+	}
 }
+
+var benchError error
 
 func BenchmarkWrite(b *testing.B) {
 	d, _ := datetime.NewDate(2026, 5, 17)
@@ -178,6 +198,9 @@ func BenchmarkWrite(b *testing.B) {
 			return datetime.StandardDuration.Append(room[:0], 26*time.Hour+3*time.Minute+4123456789)
 		},
 		"StandardDateTime.Append to nil": func() ([]byte, error) { return datetime.StandardDateTime.Append(nil, v) },
+		"StandardEpochSeconds.AppendSeconds": func() ([]byte, error) {
+			return datetime.StandardEpochSeconds.AppendSeconds(room[:0], 1779013800)
+		},
 	} {
 		if out, err := call(); err != nil || len(out) == 0 {
 			b.Fatal(name, err)
@@ -203,3 +226,5 @@ func BenchmarkTheHostsOwn(b *testing.B) {
 		sinkInstant, sinkError = time.Parse(time.RFC3339Nano, text)
 	}
 }
+
+func parseEpochSeconds(s string) error { _, err := datetime.StandardEpochSeconds.Parse(s); return err }

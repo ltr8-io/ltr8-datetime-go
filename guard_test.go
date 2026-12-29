@@ -56,26 +56,27 @@ func refuses(t *testing.T, name string, f func()) {
 // more than the maximum in code points, and one of fewer bytes than the least is fewer than it in
 // code points. Only a text between, of 65 to 256 bytes by default, is read, as far as the count
 // needs. Every text here is of memory that faults, so a scan before the judgement, or a count of a
-// text that the length settles, is a failed test and no crash. A duration and a period are each
-// refused as the length says, by the function, by the zero parser and by a parser of options, at
-// the default, below a least, past a maximum and past the upper bound.
+// text that the length settles, is a failed test and no crash. A duration, a period and a count are
+// each refused as the length says, by the quiet read and the check of the standard format and of a
+// format of options, at the default, below a least, past a maximum and past the upper bound. A read
+// that makes an error counts the text whole, since the error holds the count:
+// TestALengthRefusalHoldsTheCount.
 func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 	debug.SetPanicOnFault(true)
 	t.Cleanup(func() { debug.SetPanicOnFault(false) })
 	for _, tc := range []struct {
-		name       string
-		n          int
-		min, max   *int64
-		plain      bool // The functions and the zero parser answer alike.
-		constraint datetime.Constraint
+		name     string
+		n        int
+		min, max *int64
+		plain    bool // The standard formats answer alike.
 	}{
-		{"past the default", 257, nil, nil, true, datetime.ConstraintMaxLength},
-		{"far past the default", 1 << 24, nil, nil, true, datetime.ConstraintMaxLength},
-		{"past a maximum", 33, nil, new(int64(8)), false, datetime.ConstraintMaxLength},
-		{"past the upper bound", 2049, nil, new(int64(512)), false, datetime.ConstraintMaxLength},
-		{"past the default, a least set", 257, new(int64(8)), nil, false, datetime.ConstraintMaxLength},
-		{"below a least", 7, new(int64(8)), new(int64(64)), false, datetime.ConstraintMinLength},
-		{"below a least, of one", 1, new(int64(2)), nil, false, datetime.ConstraintMinLength},
+		{"past the default", 257, nil, nil, true},
+		{"far past the default", 1 << 24, nil, nil, true},
+		{"past a maximum", 33, nil, new(int64(8)), false},
+		{"past the upper bound", 2049, nil, new(int64(512)), false},
+		{"past the default, a least set", 257, new(int64(8)), nil, false},
+		{"below a least", 7, new(int64(8)), new(int64(64)), false},
+		{"below a least, of one", 1, new(int64(2)), nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// A fault is a panic of the goroutine that sets it so, and a subtest has a goroutine of
@@ -87,35 +88,38 @@ func TestNoTextThatTheLengthRefusesIsRead(t *testing.T) {
 			must(t, err)
 			pe, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MinLength: tc.min, MaxLength: tc.max})
 			must(t, err)
+			ep, err := datetime.NewEpochSecondsFormat(datetime.EpochSecondsOptions{MinLength: tc.min, MaxLength: tc.max})
+			must(t, err)
 			type entry struct {
 				name  string
-				parse func(string) error
+				parse func(string) bool
 				valid func(string) bool
 			}
 			entries := []entry{
-				{"DurationParser", func(s string) error { _, err := du.Parse(s); return err }, du.Valid},
-				{"PeriodParser", func(s string) error { _, err := pe.Parse(s); return err }, pe.Valid},
+				{"DurationFormat.TryParse", func(s string) bool { _, ok := du.TryParse(s); return ok }, du.Valid},
+				{"DurationFormat.TryParseNanoseconds", func(s string) bool { _, ok := du.TryParseNanoseconds(s); return ok }, du.Valid},
+				{"PeriodFormat.TryParse", func(s string) bool { _, ok := pe.TryParse(s); return ok }, pe.Valid},
+				{"PeriodFormat.TryParseString", func(s string) bool { _, ok := pe.TryParseString(s); return ok }, pe.Valid},
+				{"EpochSecondsFormat.TryParseSeconds", func(s string) bool { _, ok := ep.TryParseSeconds(s); return ok }, ep.Valid},
+				{"EpochSecondsFormat.TryParse", func(s string) bool { _, ok := ep.TryParse(s); return ok }, ep.WritableString},
 			}
 			if tc.plain {
 				entries = append(entries,
-					entry{"ParseDuration", func(s string) error { _, err := datetime.StandardDuration.Parse(s); return err }, datetime.StandardDuration.Valid},
-					entry{"ParsePeriod", func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err }, datetime.StandardPeriod.Valid},
-					entry{"the zero DurationParser", func(s string) error { _, err := datetime.StandardDuration.Parse(s); return err },
+					entry{"StandardDuration.TryParse", func(s string) bool { _, ok := datetime.StandardDuration.TryParse(s); return ok },
 						datetime.StandardDuration.Valid},
-					entry{"the zero PeriodParser", func(s string) error { _, err := datetime.StandardPeriod.Parse(s); return err },
-						datetime.StandardPeriod.Valid},
-					entry{"UnmarshalText of a Period", func(s string) error {
-						var p datetime.Period
-						return p.UnmarshalText(unsafe.Slice(unsafe.StringData(s), len(s)))
-					}, nil})
+					entry{"StandardPeriod.TryParse", func(s string) bool { _, ok := datetime.StandardPeriod.TryParse(s); return ok },
+						datetime.StandardPeriod.WritableString},
+					entry{"StandardEpochSeconds.TryParse", func(s string) bool {
+						_, ok := datetime.StandardEpochSeconds.TryParse(s)
+						return ok
+					}, datetime.StandardEpochSeconds.Valid})
 			}
 			for _, e := range entries {
 				refuses(t, e.name, func() {
-					err := e.parse(text)
-					if c, ok := err.(*datetime.ConstraintError); !ok || c.Constraint != tc.constraint {
-						t.Errorf("%s: %v, want a refusal by %s", e.name, err, tc.constraint)
+					if e.parse(text) {
+						t.Errorf("%s: read", e.name)
 					}
-					if e.valid != nil && e.valid(text) {
+					if e.valid(text) {
 						t.Errorf("%s: Valid", e.name)
 					}
 				})
