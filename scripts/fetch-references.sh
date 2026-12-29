@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
 # Fetches the hub's conformance suite into the gitignored .references/ directory: the
-# conformance/cases/ directory of ltr8-datetime, the repository the ports of this library share.
-# hub_test.go asks this library every case but those of a capability it declares lacking.
+# conformance/ directory of ltr8-datetime, the repository the ports of this library share, its
+# cases and the tools that plant faults in them, and beside it a file PIN, the commit fetched.
+# hubsuite/ asks this library every case but those of a capability it declares lacking, and holds
+# PIN to the commit its adapter states.
 #
 # It is pinned to a commit by its full SHA, never a branch or a tag: the cases this library is held
 # to change with a deliberate commit here and with nothing else.
@@ -15,7 +17,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF_DIR="$REPO_ROOT/.references"
 
 HUB_REPO="https://github.com/ltr8-io/ltr8-datetime"
-HUB_PIN="53db1887ca89459f3134e2c7d68bf2e90421dd76"
+HUB_PIN="0f21483cdab1b4b8ec4ce4b2259fd11254526e36"
 
 if [ "${1:-}" = "--force" ]; then
   echo "==> --force: removing $REF_DIR"
@@ -37,23 +39,25 @@ fetch_pinned() {
     rm -rf "$path"
     git init --quiet "$path"
     git -C "$path" remote add origin "$url"
-    git -C "$path" sparse-checkout set --no-cone "$@"
   fi
+  git -C "$path" sparse-checkout set --no-cone "$@"
 
   local head
   head="$(git -C "$path" rev-parse --verify --quiet HEAD || true)"
   if [ -n "$head" ] && [ "$head" = "$(git -C "$path" rev-parse --verify --quiet "$ref^{commit}" || true)" ]; then
     echo "==> $dir already at $ref"
+    git -C "$path" rev-parse HEAD > "$path/PIN"
     return
   fi
 
   echo "==> fetching $dir @ $ref"
   git -C "$path" fetch --depth 1 --quiet origin "$ref"
   git -C "$path" checkout --quiet --detach FETCH_HEAD
+  git -C "$path" rev-parse HEAD > "$path/PIN"
   echo "    $dir -> $(git -C "$path" rev-parse --short HEAD)"
 }
 
-fetch_pinned hubs/ltr8-datetime "$HUB_REPO" "$HUB_PIN" /conformance/cases/
+fetch_pinned hubs/ltr8-datetime "$HUB_REPO" "$HUB_PIN" /conformance/
 
 echo
 echo "References ready in .references/"

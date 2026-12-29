@@ -28,10 +28,11 @@ type hostCounts struct {
 // Every octets case and every case of a lone surrogate is left out.
 func suiteTexts(t *testing.T, format string) (accepted, refused []string) {
 	t.Helper()
-	cases, err := readSuite(hubDirectory(t, hubName, hubVariable), formats)
+	read, err := readSuite(hubDirectory(t, hubName, hubVariable), formats)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cases := read.cases
 	seen := map[string]bool{}
 	for _, c := range cases {
 		if c.format != format || len(c.options) != 0 || !c.hasText || c.ofOctets || c.loneSurrogate || c.value != nil || seen[c.text] {
