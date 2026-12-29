@@ -448,7 +448,8 @@ fmt.Println(err)
 ```
 
 A count past the widest bound has a text, which no format writes, since a format writes only what
-its read reads: `strconv.FormatInt` writes it, and the hub's suite states four such counts.
+its read reads: `strconv.FormatInt` writes it. The suite at the runner's pin states four such
+counts; the hub's `main` states each refused for its bound.
 
 ## What it refuses
 
@@ -760,7 +761,8 @@ lists each change.
 
 Measured on an Apple M3 Max with Go 1.27.5, by `go test -run '^$' -bench .`. A benchmark checks the
 answer it times before its clock starts, the reason of a refusal among them, and times the call
-alone.
+alone. The three rows of a text counted whole are the best of 15 runs, of a machine shared with
+other work.
 
 | Call | Text | Time | Allocations |
 |---|---|---:|---|
@@ -776,9 +778,9 @@ alone.
 | `StandardDuration.Valid` | the dearest of them: 63 characters of four octets and `xyz`, 255 octets | 396 ns | none |
 | `Valid` of a duration format of `MaxLength` 512 | 511 characters of four octets and `xyz`, 2,047 octets | 3.1 µs | none |
 | `StandardDuration.Valid` | a text of more than 256 octets, any to 1 MiB, refused unread | 6 ns | none |
-| `StandardPeriod.Parse` | 1 MiB of ASCII, refused for its length and counted whole for the error's `Count` | 0.35 ms | 32 B, once |
-| `StandardPeriod.Parse` | 1 MiB of characters of two to four octets, `é€😀`, refused and counted whole | 1.1 ms | 32 B, once |
-| `StandardPeriod.Parse` | 1 MiB of ill-formed octets, `0xFF`, refused and counted whole: the dearest | 5.9 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of ASCII, refused for its length and counted whole for the error's `Count` | 0.20 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of characters of two to four octets, `é€😀`, refused and counted whole | 0.71 ms | 32 B, once |
+| `StandardPeriod.Parse` | 1 MiB of ill-formed octets, `0xFF`, refused and counted whole: the dearest | 3.2 ms | 32 B, once |
 | `StandardTime.Valid` | a fraction of 1 KiB, refused | 0.59 µs | none |
 | `Valid` of a time, a date-time | a fraction of 1 MiB, refused: the dearest text found | 0.58 ms | none |
 | `Date.String` | | 14 ns | 16 B, once |
@@ -791,8 +793,8 @@ alone.
 
 A refused date reads 11 octets at the most, and a refused duration or period 64, or up to 256 where
 its length is past the default and not yet more than four times it, by `Valid` and the quiet reads;
-`Parse` counts a text refused for its length whole for the error's `Count`, from about 0.3 ns an
-octet of ASCII to about 6 ns an octet of ill-formed octets, each maximal subpart of which counts
+`Parse` counts a text refused for its length whole for the error's `Count`, from about 0.2 ns an
+octet of ASCII to about 3 ns an octet of ill-formed octets, each maximal subpart of which counts
 one; a caller who takes long texts from a stranger and wants no count asks `TryParse` or `Valid`.
 **A time and a date-time have no length to judge first, and the dearest text of them is a long
 fraction:** the form is judged to its end before the length of the fraction is, since a fault of the

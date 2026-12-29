@@ -86,7 +86,7 @@ What it must change:
   `NewDateFormat` and its like is nil, where the parser beside one was the zero one.
 - `ConstraintError.Bound` is an `int64`, and was an `int`. The error is 32 bytes, and was 24. A
   text far past the maximum, which 1.0.0's reads refused unread, is counted whole for the error's
-  `Count`, from about 0.35 ms for 1 MiB of ASCII to about 6 ms for 1 MiB of ill-formed octets, the
+  `Count`, from about 0.2 ms for 1 MiB of ASCII to about 3 ms for 1 MiB of ill-formed octets, the
   dearest; a caller that reads such texts and wants no count uses `TryParse` or `Valid`. So is a
   text given to `UnmarshalText`.
 - A format's write of a duration or a period is held to the format's `MinLength` and `MaxLength`,
