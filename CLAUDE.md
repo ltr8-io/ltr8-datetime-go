@@ -53,7 +53,7 @@ Five rules are the project's:
 **This list is the CI job, in order** (`.github/workflows/ci.yml`).
 
 ```bash
-./scripts/fetch-references.sh      # the hub's suite, at its pinned commit
+./scripts/fetch-references.sh      # the hub's suite and its tools, at the pinned commit
 test -z "$(gofmt -l .)"
 go mod tidy -diff
 go vet ./...
@@ -71,8 +71,10 @@ named `Go 1.27`. `GOTOOLCHAIN=go1.26.0 go test ./...` runs another Go than the o
 million digits. A row checks the answer of what it times before the clock, so that no row times
 another answer. The call alone is in the clock.
 
-The suite is pinned by its commit in `scripts/fetch-references.sh`, and moving it is a change like
-any other. **A suite that is not fetched fails the tests**, and is never skipped.
+The suite is pinned by its commit in `scripts/fetch-references.sh`, which writes it to the
+checkout's `PIN`, and moving it is a change like any other. **A suite that is not fetched fails the
+tests**, and is never skipped. The reader's plants run the hub's own tool on `python3`, or on the
+Python that `LTR8_HUB_TOOLS_PYTHON` names, of 3.13 or later; a tool that fails fails the test.
 `LTR8_HUB_DATETIME` names another checkout of the hub, so that this port is tested on a change to
 the suite before the pin moves. A text that the fuzzing finds at fault is written to
 `testdata/fuzz/`, and is committed with the fix.
@@ -123,7 +125,8 @@ port of the project is ready, and with a patch when it is ready itself.
 ## Conventions
 
 - Go 1.26.0 and one dependency, ltr8-unicode-units, of the family, for the tests too. No `unsafe`
-  but in `guard_test.go`, and no `reflect` outside the tests.
+  but in `guard_test.go` and the shared reader of `hubsuite/`, which knows a string by its memory,
+  and no `reflect` outside the tests.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no
   "no longer". An edit deletes the comments it makes untrue. A doc comment of the public surface is
   the one place a comment says what.
@@ -143,29 +146,45 @@ port of the project is ready, and with a patch when it is ready itself.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 27 of a lone surrogate, the 4 values of
-  a duration past 2^63 - 1 nanoseconds and the 2 of a period past 32 bits of months, which the types
-  cannot hold (`TestHub`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE` and
-  `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
-  `TestDurationText`, and the texts that read past either range are cases that run. It has `octets`
-  and runs those 511, the 8 of a year that the form cannot write, the 15 of a fraction that a count
-  cannot write, and the 10 that state an option below 0. A count is read to its instant, its count
-  and its canonical text, and the date-time of the count where the case states one; its value is
-  judged by a read with the widest bounds, and a value past them, which no format writes, is refused
-  for its bound and its text is the host's `strconv` (`pastTheWidest`). Each case is asked of every
-  read in its three forms, a range in a larger text beyond ASCII and the octets among them, of the
-  format of its options and, where it has none, of the standard one; of `AppendString`; and an
-  accepted value of every write of the writer of its reading and of the format of its options, into
-  a destination with a byte before and room after, which a refused write leaves as it was. The
-  counts are asserted, by family, by format and in all, and against the hub's README; the suite is
-  at its pin (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never
-  skips (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
-  (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
-  dates, so that another port copies it.
-- **The reader fails what is wrong**: a planted wrong answer of each member a case can state, a
-  refused text planted as accepted for each format, and each fault of the suite's shape, fail it
-  through the function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
-  `TestAPlantedFaultOfTheSuiteFailsTheReader`).
+- **Every case of the hub's suite runs and passes**, but the 27 of a lone surrogate, the 5 values of
+  a duration past 2^63 - 1 nanoseconds and the 3 of a period past 32 bits of months, which the types
+  cannot hold (`TestTheSuitePasses`). The port declares that it lacks `lone_surrogates`, `MAGNITUDE`
+  and `MONTHS_RANGE`; the one value that a `time.Duration` holds past the range, -2^63, is asked by
+  `TestDurationText`, and the texts that read past either range are cases that run. The suite is
+  asked by the reader of case format version 3 in `hubsuite/`, of package `hubsuite_test`, of tests
+  alone. Its `adapter_test.go` is the one file of it that names this library: it states the library
+  as the reader asks it, and the figures of the run at the pin, each entry point's questions
+  exactly. Every other file of `hubsuite/` is the same in every Go port of the family, and names no
+  library (`TestTheSharedFilesNameNoLibrary`). Each case is asked of every read in each of its
+  forms, a string, a range of one among octets of no UTF-8 and among characters the format reads,
+  and octets whole, among others, with room past them and cut at their end; of the format of its
+  options, of the standard one where it has none, and of one made with the reader's caller
+  refusals; of `AppendString`; and an accepted value of every write, into a destination with room
+  and into a full one. The line states every figure (`TestTheLineStatesEveryFigure`). The figures
+  are those a count of the case files makes (`TestTheFiguresAreCountedFromTheCases`), and a run is
+  held to them exactly (`TestTheFiguresOfTheAdapterAreHeld`). The suite is at its pin, and a
+  checkout at another commit or of none is a fault, never a skip
+  (`TestACheckoutAtAnotherCommitOrNoneIsAFault`, `TestTheEnvironmentNamesACheckoutHeldToThePin`,
+  `TestTheScriptFetchesThePin`, `TestNoTestIsSkipped`). An allowed difference is judged both ways
+  (`TestAnAllowedDifferenceIsJudgedBothWays`).
+- **The reader fails what is wrong.** Each plant of the hub's own tool, of an answer, of a layout
+  and of a write, fails it by the hold its note names (`TestEachPlantOfTheHubFailsByItsHold`), and
+  so does each table of the README it reads, planted (`TestEachTableOfTheReadmeIsHeldBothWays`).
+  Each entry point planted wrong, or left out, fails its case, and so does the library's refusal in
+  place of the reader's caller refusal (`TestEachEntryPlantedWrongFails`,
+  `TestEachEntryLeftOutFails`, `TestALibraryRefusalInPlaceOfACallersFails`). The reader's own tests
+  ask a made-up library of `hubsuite/madeup_test.go` through a made-up hub, and plant a fault of
+  each hold in it: an answer, a refusal held whole, nothing of the input in a refusal of a read or a
+  write, a caller's refusal handed what the shape names, a spelling out of bounds and its read back,
+  ranges and octets as Go has them, checks that agree, and a difference
+  (`TestTheMadeUpSuitePasses`, `TestEachFaultOfTheLibraryFailsByItsHold`,
+  `TestEveryPlantIsOfTheLibrary`, `TestAWritersReasonGivenAsALimitIsHeldByName`,
+  `TestTheEntriesOfTheMadeUpLibraryAreHeld`, `TestTheMadeUpFiguresAreCountedFromTheCases`,
+  `TestEachTableOfTheMadeUpReadmeIsHeldBothWays`, `TestTheListingIsHeldToTheReadmeBothWays`,
+  `TestAMadeUpCheckoutAtAnotherCommitIsAFault`, `TestAMadeUpDifferenceIsHeldBothWays`,
+  `TestEachExportIsAskedOrSetAside`, `TestWhatIsNotHeldIsListed`,
+  `TestARefusalOfAnotherPackageIsAFault`, `TestTheSurroundingsOfARangeAreHeld`). `suite_test.go`
+  reads the suite's texts for `host_test.go` and `independent_test.go`, and judges no case.
 - **A text is read strictly, by this package**, by RFC 3339, XML Schema and the contract's order,
   and never by the host's reads. It is held to a second reading apart from the library: regular
   expressions of the ABNF and the lexical forms, and big integers for the values. Every date of
@@ -181,7 +200,7 @@ Each is easy to break silently; the test that holds it is named.
   `TestEveryCountIsWrittenAndReadAgain`, `TestACountsRefusalsQuoteNothing`).
 - **The refusal is the first fault in the contract's order**, the form before the fields: a date of
   any length is judged at its eleventh octet, a time at the end of its fraction. An index counts
-  octets (`TestHub`, the families `first-fault` and `choice-fraction-length`;
+  octets (`TestTheSuitePasses`, the families `first-fault` and `choice-fraction-length`;
   `TestAFaultIsReadAtItsOwnIndexAlone`). Every reason has a text (`TestEveryReasonHasAText`).
 - **The length counts code points as the text is written**, a character of any width and each
   maximal subpart of octets that are no UTF-8 one each, by ltr8-unicode-units
@@ -220,7 +239,7 @@ Each is easy to break silently; the test that holds it is named.
   that is a typed nil pointer is the caller's, and is called as Go calls one
   (`TestARefusalOfATypedNilPointerIsCalled`).
 - **What a format reads it writes, and `ParseString` and `AppendString` agree under every option**;
-  a length is the one bound that refuses the write of a value read (`TestHub`,
+  a length is the one bound that refuses the write of a value read (`TestTheSuitePasses`,
   `TestAStringIsWrittenAsItIsRead`). A serializer binds each host type to one read and one write by
   signature alone (`tie/tie_test.go`, `TestAFieldBindsByShape`,
   `TestACallersTypeBindsThroughTheValueFunction`). What the options admit, and the order of a

@@ -448,8 +448,8 @@ fmt.Println(err)
 ```
 
 A count past the widest bound has a text, which no format writes, since a format writes only what
-its read reads: `strconv.FormatInt` writes it. The suite at the runner's pin states four such
-counts; the hub's `main` states each refused for its bound.
+its read reads: `strconv.FormatInt` writes it. The suite states each such count refused for its
+bound.
 
 ## What it refuses
 

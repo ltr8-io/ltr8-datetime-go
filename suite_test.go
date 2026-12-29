@@ -14,22 +14,45 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
-// This file reads the conformance suite of an ltr8 hub, by the contract its
-// conformance/cases/README.md states, and knows nothing of dates. hub_test.go asks the cases.
+// This file reads the texts of the conformance suite of an ltr8 hub, for the port's own tests that
+// read them, and knows nothing of dates. The suite is asked of the library in hubsuite/.
 
-const suiteVersion = "2"
+const suiteVersion = "3"
 
 // A suiteFormat is what a hub's README lists for one of its formats.
 type suiteFormat struct {
 	options     []string
-	reasons     []string
+	reasons     []string // Those of a read.
 	constraints []string // Those of an option or a rule.
 	defaults    []string // Of the constraints, those that hold where the case does not set them.
 	indexed     bool     // Whether every reason names an index where a text is read.
 	writes      bool     // Whether the format writes: an accepted case holds written, and a value is asked.
+
+	// writerReasons are the format's rows of the README's table of the writer's reasons, which
+	// readSuite fills from the README.
+	writerReasons []string
+}
+
+// lengthConstraints are the constraints that bound a length, beside which a refusal holds its
+// count, and beside no other.
+var lengthConstraints = []string{"min_length", "max_length", "length"}
+
+// A suite is the cases of a hub and the tables of its README that judging them needs, outside the
+// contract: the writer's reasons and the writer's options, each by its name and the formats its row
+// names.
+type suite struct {
+	cases         []suiteCase
+	writerReasons map[string][]string
+	writerOptions map[string][]string
+}
+
+// writerReason says whether a reason is one of the writer's reasons of a format.
+func (s *suite) writerReason(format, reason string) bool {
+	return slices.Contains(s.writerReasons[reason], format)
 }
 
 type suiteCase struct {
@@ -55,12 +78,13 @@ type suiteCase struct {
 	reason        string
 	index         int // In bytes of the text. -1 where the case states none.
 	constraint    string
+	count         int64 // The count of a refusal for a length. -1 where the case states none.
 	refusesOption bool
 }
 
 // readSuite reads every case of a hub's suite. What the contract does not describe is a fault, and
 // is in the error beside the cases that are well formed.
-func readSuite(hub string, formats map[string]suiteFormat) ([]suiteCase, error) {
+func readSuite(hub string, formats map[string]suiteFormat) (*suite, error) {
 	dir := filepath.Join(hub, "conformance", "cases")
 	readme, err := os.ReadFile(filepath.Join(dir, "README.md"))
 	if err != nil {
@@ -70,10 +94,25 @@ func readSuite(hub string, formats map[string]suiteFormat) ([]suiteCase, error) 
 	version := regexp.MustCompile(`(?m)^The cases are written to version (\d+) of the case format\.$`).
 		FindStringSubmatch(contract)
 	if version == nil {
-		return nil, errors.New("the hub's README does not state the version of its cases")
+		return nil, fmt.Errorf("the hub's README does not state the version of its cases; this reads version %s",
+			suiteVersion)
 	}
 	if version[1] != suiteVersion {
 		return nil, fmt.Errorf("the suite is of version %s, and this reads version %s", version[1], suiteVersion)
+	}
+	s, err := readTables(string(readme))
+	if err != nil {
+		return nil, err
+	}
+	formats = maps.Clone(formats)
+	for name, format := range formats {
+		format.writerReasons = nil
+		for reason, of := range s.writerReasons {
+			if slices.Contains(of, name) {
+				format.writerReasons = append(format.writerReasons, reason)
+			}
+		}
+		formats[name] = format
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -117,7 +156,66 @@ func readSuite(hub string, formats map[string]suiteFormat) ([]suiteCase, error) 
 	if len(cases) == 0 {
 		faults = append(faults, errors.New("the suite holds no case"))
 	}
-	return cases, errors.Join(faults...)
+	s.cases = cases
+	return s, errors.Join(faults...)
+}
+
+// section is the text of the README under a heading of its own, to the next.
+func section(readme, heading string) (string, bool) {
+	_, after, ok := strings.Cut(readme, "\n## "+heading+"\n")
+	if !ok {
+		return "", false
+	}
+	text, _, _ := strings.Cut(after, "\n## ")
+	return text, true
+}
+
+var (
+	backquoted = regexp.MustCompile("`([^`]+)`")
+	// A row of names in backquotes: the first cell a name, the second its formats, and a third.
+	writerReasonRow = regexp.MustCompile("(?m)^\\| `([A-Z_]+)` \\| ((?:`[a-z-]+`(?:, )?)+) \\| ([^|]+) \\|$")
+	writerOptionRow = regexp.MustCompile("(?m)^\\| `([a-z_]+)` \\| ((?:`[a-z-]+`(?:, )?)+) \\|$")
+)
+
+func namesIn(cell string) (names []string) {
+	for _, m := range backquoted.FindAllStringSubmatch(cell, -1) {
+		names = append(names, m[1])
+	}
+	return names
+}
+
+// readTables reads the README's tables of the writer's reasons and of the writer's options, which
+// the contract has a hub state outside it, each a table or the sentence that says there is none. A
+// reason whose row says no case marks nothing, and no value is refused for it. The table of the
+// bounds of a run of digits is not read: no test of the port that reads this suite writes a
+// value.
+func readTables(readme string) (*suite, error) {
+	s := &suite{writerReasons: map[string][]string{}, writerOptions: map[string][]string{}}
+	reasons, ok := section(readme, "The writer's reasons")
+	if !ok {
+		return nil, errors.New("the hub's README has no section of the writer's reasons")
+	}
+	rows := writerReasonRow.FindAllStringSubmatch(reasons, -1)
+	if len(rows) == 0 && !strings.Contains(reasons, "No format of this library has a writer's reason.") {
+		return nil, errors.New("the hub's README lists no writer's reason, and does not say that none is")
+	}
+	for _, row := range rows {
+		if !strings.HasPrefix(strings.TrimSpace(row[3]), "no case:") {
+			s.writerReasons[row[1]] = namesIn(row[2])
+		}
+	}
+	options, ok := section(readme, "The writer's options")
+	if !ok {
+		return nil, errors.New("the hub's README has no section of the writer's options")
+	}
+	rows = writerOptionRow.FindAllStringSubmatch(options, -1)
+	if len(rows) == 0 && !strings.Contains(options, "No option of this library is a writer's.") {
+		return nil, errors.New("the hub's README lists no writer's option, and does not say that none is")
+	}
+	for _, row := range rows {
+		s.writerOptions[row[1]] = namesIn(row[2])
+	}
+	return s, nil
 }
 
 func readFamily(raw []byte, family string) ([]json.RawMessage, error) {
@@ -127,6 +225,9 @@ func readFamily(raw []byte, family string) ([]json.RawMessage, error) {
 		}
 	}
 	if err := refuseNull(raw); err != nil {
+		return nil, err
+	}
+	if err := checkLayout(raw); err != nil {
 		return nil, err
 	}
 	file, err := object(raw, []string{"family", "about", "cases"}, nil)
@@ -158,6 +259,184 @@ func refuseNull(raw []byte) error {
 	}
 }
 
+// An ordered is a JSON value as a file writes it, its keys in the order they stand.
+type ordered struct {
+	object, array bool
+	keys          []string
+	members       []ordered
+	scalar        string // A scalar as the contract lays it out.
+}
+
+// The keys of a case and of a refusal, in the order the contract lists them. The keys of every
+// other object are in ascending order of their names.
+var (
+	caseKeys    = []string{"id", "format", "options", "input", "octets", "value", "refused", "accepted", "written"}
+	refusalKeys = []string{"reason", "index", "constraint", "count", "options"}
+)
+
+// checkLayout holds a file to the contract's layout: it writes the file again as the contract lays
+// one out, from what it reads, and the two are the same octets. The keys of the file, of each case
+// and of each refusal are in the contract's order, and those of every other object in ascending
+// order.
+func checkLayout(raw []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	file, err := readOrdered(decoder)
+	if err != nil {
+		return err
+	}
+	if !file.object || !slices.Equal(file.keys, []string{"family", "about", "cases"}) || !file.members[2].array {
+		return errors.New("the layout: the file is no object of family, about and cases, in that order")
+	}
+	var out strings.Builder
+	out.WriteString(`{"family": ` + file.members[0].text() + `, "about": ` + file.members[1].text() + `, "cases": [` + "\n")
+	for i, c := range file.members[2].members {
+		if err := c.inOrder(caseKeys); err != nil {
+			return fmt.Errorf("the layout of case %d: %w", i+1, err)
+		}
+		out.WriteString(c.text())
+		if i < len(file.members[2].members)-1 {
+			out.WriteByte(',')
+		}
+		out.WriteByte('\n')
+	}
+	out.WriteString("]}\n")
+	if laid := out.String(); laid != string(raw) {
+		got, want := strings.Split(string(raw), "\n"), strings.Split(laid, "\n")
+		for i := range min(len(got), len(want)) {
+			if got[i] != want[i] {
+				return fmt.Errorf("the layout of line %d is not the contract's: %q", i+1, want[i])
+			}
+		}
+		return fmt.Errorf("the layout: %d lines, and the contract's has %d", len(got), len(want))
+	}
+	return nil
+}
+
+func readOrdered(decoder *json.Decoder) (ordered, error) {
+	token, err := decoder.Token()
+	if err != nil {
+		return ordered{}, err
+	}
+	switch v := token.(type) {
+	case json.Delim:
+		o := ordered{object: v == '{', array: v == '['}
+		for decoder.More() {
+			if o.object {
+				key, err := decoder.Token()
+				if err != nil {
+					return o, err
+				}
+				o.keys = append(o.keys, key.(string))
+			}
+			member, err := readOrdered(decoder)
+			if err != nil {
+				return o, err
+			}
+			o.members = append(o.members, member)
+		}
+		_, err := decoder.Token()
+		return o, err
+	case string:
+		return ordered{scalar: quote(v)}, nil
+	case json.Number:
+		return ordered{scalar: string(v)}, nil
+	case bool:
+		return ordered{scalar: strconv.FormatBool(v)}, nil
+	}
+	return ordered{scalar: "null"}, nil
+}
+
+// inOrder says whether an object's keys are in the order given, a refusal's in the contract's, and
+// every other object's within it in ascending order.
+func (o ordered) inOrder(order []string) error {
+	at := -1
+	for i, key := range o.keys {
+		place := slices.Index(order, key)
+		if place <= at {
+			return fmt.Errorf("the key %q out of order", key)
+		}
+		at = place
+		inner := o.members[i].sorted
+		if key == "refused" && slices.Equal(order, caseKeys) {
+			inner = func() error { return o.members[i].inOrder(refusalKeys) }
+		}
+		if err := inner(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// sorted says whether every object within a value has its keys in ascending order.
+func (o ordered) sorted() error {
+	if o.object && !slices.IsSorted(o.keys) {
+		return fmt.Errorf("the keys %q out of order", o.keys)
+	}
+	for _, member := range o.members {
+		if err := member.sorted(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// text is the value as the contract lays it out: ", " between members, ": " after a key.
+func (o ordered) text() string {
+	if !o.object && !o.array {
+		return o.scalar
+	}
+	parts := make([]string, len(o.members))
+	for i, member := range o.members {
+		parts[i] = member.text()
+		if o.object {
+			parts[i] = quote(o.keys[i]) + ": " + parts[i]
+		}
+	}
+	if o.object {
+		return "{" + strings.Join(parts, ", ") + "}"
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// quote writes a string as the contract does, which is what Python's json.dumps writes with
+// ensure_ascii: printable ASCII as itself but " and \, five escapes of a letter, and \u and four
+// lower-case digits for every other character, a supplementary one as its surrogate pair.
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			switch {
+			case 0x20 <= r && r <= 0x7e:
+				b.WriteRune(r)
+			case r > 0xffff:
+				high, low := utf16.EncodeRune(r)
+				fmt.Fprintf(&b, `\u%04x\u%04x`, high, low)
+			default:
+				fmt.Fprintf(&b, `\u%04x`, r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 // object reads a JSON object that holds every key required, and no key but those and the optional.
 // encoding/json would take a key of another case for a field of a struct.
 func object(raw json.RawMessage, required, optional []string) (map[string]json.RawMessage, error) {
@@ -181,7 +460,7 @@ func object(raw json.RawMessage, required, optional []string) (map[string]json.R
 var caseName = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*$`)
 
 func readCase(raw json.RawMessage, family string, formats map[string]suiteFormat) (suiteCase, error) {
-	c := suiteCase{index: -1}
+	c := suiteCase{index: -1, count: -1}
 	members, err := object(raw, []string{"id", "format"},
 		[]string{"options", "input", "octets", "value", "refused", "accepted", "written"})
 	if err != nil {
@@ -270,10 +549,11 @@ func readCase(raw json.RawMessage, family string, formats map[string]suiteFormat
 }
 
 func (c *suiteCase) readRefusal(raw json.RawMessage, format suiteFormat, points []rune, ofPoints bool) error {
-	members, err := object(raw, nil, []string{"reason", "index", "constraint", "options"})
+	members, err := object(raw, nil, []string{"reason", "index", "constraint", "count", "options"})
 	if err != nil {
 		return err
 	}
+	count, hasCount := members["count"]
 	if options, ok := members["options"]; ok {
 		if string(options) != "true" || len(members) != 1 || c.hasText || c.value != nil {
 			return errors.New("options refused beside something else")
@@ -286,16 +566,44 @@ func (c *suiteCase) readRefusal(raw json.RawMessage, format suiteFormat, points 
 			return err
 		}
 		_, set := c.options[c.constraint]
-		if len(members) != 1 || !slices.Contains(format.constraints, c.constraint) ||
-			!set && !slices.Contains(format.defaults, c.constraint) {
+		if !slices.Contains(format.constraints, c.constraint) || !set && !slices.Contains(format.defaults, c.constraint) {
 			return fmt.Errorf("a constraint %q that does not hold here", c.constraint)
 		}
+		// A refusal for a length holds its count, and no other refusal holds one.
+		length := slices.Contains(lengthConstraints, c.constraint)
+		switch {
+		case length && !hasCount:
+			return fmt.Errorf("a refusal for %s without a count", c.constraint)
+		case !length && hasCount:
+			return fmt.Errorf("a count beside %s, which bounds no length", c.constraint)
+		case hasCount:
+			if err := json.Unmarshal(count, &c.count); err != nil || c.count < 0 {
+				return fmt.Errorf("a count, %s, that is no integer of zero or more", count)
+			}
+		}
+		keys := 1
+		if hasCount {
+			keys = 2
+		}
+		if len(members) != keys {
+			return errors.New("a constraint beside a reason or options")
+		}
 		return nil
+	}
+	if hasCount {
+		return errors.New("a count beside a reason")
 	}
 	if err := json.Unmarshal(members["reason"], &c.reason); err != nil {
 		return err
 	}
-	if !slices.Contains(format.reasons, c.reason) {
+	// A value may be refused for a reason of a read or for a writer's reason of its format; a text
+	// only for a reason of a read.
+	switch {
+	case slices.Contains(format.reasons, c.reason):
+	case c.value != nil && slices.Contains(format.writerReasons, c.reason):
+	case slices.Contains(format.writerReasons, c.reason):
+		return fmt.Errorf("a writer's reason %q, which is no reason of a read, beside a text", c.reason)
+	default:
 		return fmt.Errorf("a reason %q, which the hub does not list for the format", c.reason)
 	}
 	raw, ok := members["index"]

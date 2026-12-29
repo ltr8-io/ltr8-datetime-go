@@ -241,10 +241,11 @@ func agree(t *testing.T, name string, ours, them func(string) (string, bool), te
 // Every text of the suite is read alike by the library and by the second reading, so the second
 // reading is checked against the contract as much as the library is.
 func TestTheSecondReadingAgreesWithTheSuite(t *testing.T) {
-	cases, err := readSuite(hubDirectory(t, hubName, hubVariable), formats)
+	read, err := readSuite(hubDirectory(t, hubName, hubVariable), formats)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cases := read.cases
 	n := 0
 	for _, c := range cases {
 		if !c.hasText || c.ofOctets || c.loneSurrogate || c.value != nil || len(c.options) != 0 {
