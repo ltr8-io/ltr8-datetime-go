@@ -46,6 +46,8 @@ type tally struct {
 	// Each type of the library's package a call answered, whose exported methods are each asked
 	// or set aside (answeredFaults).
 	answered map[reflect.Type]bool
+	// Of each format, each refusal of a step of its options a case's step returned, by its type.
+	steps map[string]bool
 }
 
 // answer notes the types of the library's package among a call's results, but its refusals.
@@ -75,7 +77,7 @@ func (t *tally) unjudged(words string) {
 func newTally() *tally {
 	return &tally{cased: map[string]bool{}, run: map[string]int{}, on: true,
 		declined: map[string]int{}, underNoOption: map[string]int{}, byFields: map[string]bool{}, cut: map[string]int{}, deep: map[string]int{}, wrapped: map[string]int{},
-		unheld: map[string]int{}, continued: map[string]*[3]int{}}
+		unheld: map[string]int{}, continued: map[string]*[3]int{}, steps: map[string]bool{}}
 }
 
 func (t *tally) note(name string) {
@@ -3536,6 +3538,10 @@ func (h *Hub) judgeOptionsRefused(fa *FormatAdapter, c *Case, out *[]string) {
 			*out = append(*out, named+": "+err.Error())
 		case !fa.optionsRefusal(err):
 			*out = append(*out, fmt.Sprintf("%s refused with a %T, expected a %s%s", named, err, fa.OptionsRefusal, stepsOf(fa)))
+		default:
+			if s, ok := err.(*stepRefusal); ok {
+				h.tally.steps[c.Format+"\x00"+reflect.TypeOf(s.err).String()] = true
+			}
 		}
 	}
 }
@@ -3544,9 +3550,22 @@ func (h *Hub) judgeOptionsRefused(fa *FormatAdapter, c *Case, out *[]string) {
 func stepsOf(fa *FormatAdapter) string {
 	out := ""
 	for _, t := range fa.StepRefusals {
-		out += " or a " + t.String()
+		out += " or, of the adapter's Options, a " + t.String()
 	}
 	return out
+}
+
+// stepsUnseen is each refusal of a step the adapter states that no case's step returned.
+func (h *Hub) stepsUnseen() []string {
+	var faults []string
+	for _, name := range sortedKeys(h.adapter.Formats) {
+		for _, t := range h.adapter.Formats[name].StepRefusals {
+			if !h.tally.steps[name+"\x00"+t.String()] {
+				faults = append(faults, fmt.Sprintf("the adapter states %s as a refusal of a step of %s's options, and no case's step refused with it", t, name))
+			}
+		}
+	}
+	return faults
 }
 
 // judgeOne is every difference between the port and one case, of every question asked of it.

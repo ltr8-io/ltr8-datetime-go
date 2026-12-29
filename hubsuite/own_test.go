@@ -966,19 +966,33 @@ func TestARefusalOfOptionsAtAStepIsStated(t *testing.T) {
 	}
 	refused := step(func() error { return &OtherSyntaxError{CountEmpty, 0} })
 	panics := step(func() error { panic("count: a step") })
+	// The step refuses with the factory's own type, errors.New's.
+	factorys := step(func() error { return errors.New("count: a step") })
 	stated := func(a *Adapter) {
 		a.Formats["count"].StepRefusals = []reflect.Type{reflect.TypeFor[*OtherSyntaxError]()}
 	}
 	for _, each := range []struct {
 		name    string
+		bug     string
 		changes []func(*Adapter)
 		words   string
 	}{
-		{"stated", []func(*Adapter){refused, stated}, ""},
-		{"not stated", []func(*Adapter){refused}, "count-options.bad.1: NewCountFormat: the adapter states no options"},
-		{"a panic", []func(*Adapter){panics, stated}, "count-options.bad.1: NewCountFormat: the adapter states no options: the adapter's Options panicked: count: a step"},
+		{"stated", "", []func(*Adapter){refused, stated}, ""},
+		{"not stated", "", []func(*Adapter){refused}, "count-options.bad.1: NewCountFormat: the adapter states no options"},
+		{"a panic", "", []func(*Adapter){panics, stated}, "count-options.bad.1: NewCountFormat: the adapter states no options: the adapter's Options panicked: count: a step"},
+		// The factory's refusal is held to OptionsRefusal alone, whatever a step may give.
+		{"the factory refuses with the step's type", "factory-step-type", []func(*Adapter){stated},
+			"count-options.bad.1: NewCountFormat refused with a *hubsuite_test.OtherSyntaxError, expected a *errors.errorString or, of the adapter's Options, a *hubsuite_test.OtherSyntaxError"},
+		// A step's refusal is held to StepRefusals alone: the factory's type from Options is
+		// none of them.
+		{"a step refuses with the factory's type", "", []func(*Adapter){factorys, stated}, "count-options.bad.1: NewCountFormat: the adapter states no options: count: a step"},
+		{"a step's type that no step returned", "", []func(*Adapter){stated}, "the adapter states *hubsuite_test.OtherSyntaxError as a refusal of a step of count's options, and no case's step refused with it"},
 	} {
+		if each.bug != "" {
+			planted(t, each.bug)
+		}
 		l := madeHub(t, each.changes...).run(true, true, nil)
+		delete(madeBugs, each.bug)
 		faults := madeFaults(l)
 		switch {
 		case each.words == "" && !l.ok():

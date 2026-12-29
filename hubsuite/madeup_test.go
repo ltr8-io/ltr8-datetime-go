@@ -175,6 +175,9 @@ func NewCountFormat(o CountOptions) (*CountFormat, error) {
 	if madeBug("factory-panics") && f.maxLength > countCeiling {
 		panic("count: the length is past the ceiling")
 	}
+	if madeBug("factory-step-type") && f.maxLength > countCeiling {
+		return nil, &OtherSyntaxError{CountEmpty, 0}
+	}
 	if f.maxLength < 1 || f.maxLength > countCeiling || f.minLength < 0 || f.minLength > f.maxLength {
 		if madeBug("factory-beside") {
 			return f, refuse("count: the lengths admit nothing")

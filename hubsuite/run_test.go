@@ -146,6 +146,7 @@ func (h *Hub) run(figures, whole bool, only func(*Case) bool) *Line {
 		l.faults = append(l.faults, h.exportFaults(l)...)
 		l.faults = append(l.faults, h.wrapsUnseen()...)
 		l.faults = append(l.faults, h.continuesUnseen()...)
+		l.faults = append(l.faults, h.stepsUnseen()...)
 	}
 	l.notes = append(l.notes, h.notes(l)...)
 	return l

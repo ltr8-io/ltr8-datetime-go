@@ -915,11 +915,23 @@ var (
 	errBeside    = errors.New("the factory answered a format beside its error")
 )
 
+// A stepRefusal is a refusal of options the adapter's Options returned, of a type StepRefusals
+// states: a step before the factory refused them.
+type stepRefusal struct{ err error }
+
+func (s *stepRefusal) Error() string { return s.err.Error() }
+func (s *stepRefusal) Unwrap() error { return s.err }
+
 // optionsRefusal says whether an error is a refusal of options the adapter states: the factory's,
-// or one of a step before it.
+// of OptionsRefusal alone, or a step's that Options returned, of a type StepRefusals states.
 func (fa *FormatAdapter) optionsRefusal(err error) bool {
-	t := reflect.TypeOf(err)
-	return !isPanic(err) && (t == fa.OptionsRefusal || slices.Contains(fa.StepRefusals, t))
+	if isPanic(err) {
+		return false
+	}
+	if s, ok := err.(*stepRefusal); ok {
+		return slices.Contains(fa.StepRefusals, reflect.TypeOf(s.err))
+	}
+	return reflect.TypeOf(err) == fa.OptionsRefusal
 }
 
 // formName is the name a read's form is asked and tallied by: the name stated in Named, or the
@@ -951,7 +963,7 @@ func (h *Hub) makeFormat(fa *FormatAdapter, options map[string]any, callers *Cal
 		err = fmt.Errorf("the adapter's Options %w", p)
 	}
 	if err != nil && !isPanic(err) && slices.Contains(fa.StepRefusals, reflect.TypeOf(err)) {
-		return nil, err
+		return nil, &stepRefusal{err}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errNoOptions, err)
