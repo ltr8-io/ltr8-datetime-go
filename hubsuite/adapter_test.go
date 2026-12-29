@@ -540,6 +540,11 @@ func writesOf(kind string) []Write {
 	}, "WritableSeconds", nil}}
 }
 
+// secondsDecline is the cause AppendSeconds declines a value for: a fraction of a second, which a
+// count of whole seconds cannot hold.
+var secondsDecline = Decline{Why: "a fraction of a second, which a count of whole seconds cannot hold",
+	Of: func(fields, _ any) bool { return num(fields.(map[string]any), "nanosecond") != 0 }}
+
 // ── the formats ─────────────────────────────────────────────────────────────────────────────
 
 var spans = map[string]any{
@@ -918,6 +923,7 @@ func formatAdapter(kind string) *FormatAdapter {
 			return time.Unix(num(a.(map[string]any), "seconds"), 0).In(datetime.UnknownOffset()), nil
 		}
 		fa.ReadAgain = readAgain
+		fa.Declines = map[string]Decline{"AppendSeconds": secondsDecline}
 		fa.DigitRun = func(option, text string, _ map[string]any) (int64, bool) {
 			if option != "max_digits" {
 				return 0, false
@@ -938,6 +944,12 @@ func formatAdapter(kind string) *FormatAdapter {
 
 func isEpoch(c *Case) bool { return c.Format == "epoch-seconds" }
 
+const (
+	fieldsRead   = "an accessor of the value, which the adapter's Fields reads of each value a case reads"
+	hostProtocol = "a protocol of the host (an order, fmt.Stringer, encoding.TextMarshaler and its " +
+		"reverse), which the port's own tests hold"
+)
+
 // firstTwo is the first two code points of a case's input, which a refusal holds nothing of.
 func firstTwo(c *Case) []string { return []string{string(c.Input[:min(2, len(c.Input))])} }
 
@@ -956,6 +968,19 @@ func portAdapter() *Adapter {
 			"NewOffsetTime": "the same",
 			"NewPeriod":     "the same",
 			"DateOf":        "a conversion of a time.Time to its date, which no case states",
+			// The methods of the values the reads answer: each accessor is read by the adapter's
+			// Fields of every value read, and the rest are the host's protocols, which the port's
+			// own tests hold.
+			"Date.Year": fieldsRead, "Date.Month": fieldsRead, "Date.Day": fieldsRead,
+			"OffsetTime.Hour": fieldsRead, "OffsetTime.Minute": fieldsRead, "OffsetTime.Second": fieldsRead,
+			"OffsetTime.Nanosecond": fieldsRead, "OffsetTime.OffsetMinutes": fieldsRead,
+			"OffsetTime.UnknownOffset": fieldsRead, "Period.Months": fieldsRead,
+			"Date.In":      "a conversion of a date to a time.Time in a location, which no case states",
+			"Date.Compare": hostProtocol, "Date.String": hostProtocol, "Date.MarshalText": hostProtocol,
+			"Date.UnmarshalText": hostProtocol, "OffsetTime.Compare": hostProtocol, "OffsetTime.String": hostProtocol,
+			"OffsetTime.MarshalText": hostProtocol, "OffsetTime.UnmarshalText": hostProtocol,
+			"Period.Compare": hostProtocol, "Period.String": hostProtocol, "Period.MarshalText": hostProtocol,
+			"Period.UnmarshalText": hostProtocol,
 		},
 		Refusal: refusal,
 		Declared: map[string]string{
@@ -1226,24 +1251,24 @@ var datetimeCounts = Counts{
 		"WritableSeconds":                                                1545,
 		"WritableSeconds again":                                          468,
 		"WritableString":                                                 21528,
-		"by NewDateFormat":                                               52678,
-		"by NewDateFormat with the reader's refusals":                    52678,
-		"by NewDateTimeFormat":                                           74118,
-		"by NewDateTimeFormat with the reader's refusals":                74118,
-		"by NewDurationFormat":                                           77616,
-		"by NewDurationFormat with the reader's refusals":                77616,
-		"by NewEpochSecondsFormat":                                       106863,
-		"by NewEpochSecondsFormat with the reader's refusals":            106863,
-		"by NewPeriodFormat":                                             43023,
-		"by NewPeriodFormat with the reader's refusals":                  43023,
-		"by NewTimeFormat":                                               92159,
-		"by NewTimeFormat with the reader's refusals":                    92159,
-		"by StandardDate":                                                47070,
-		"by StandardDateTime":                                            39124,
-		"by StandardDuration":                                            56532,
-		"by StandardEpochSeconds":                                        39960,
-		"by StandardPeriod":                                              29838,
-		"by StandardTime":                                                57327,
+		"by NewDateFormat":                                               58698,
+		"by NewDateFormat with the reader's refusals":                    58698,
+		"by NewDateTimeFormat":                                           82434,
+		"by NewDateTimeFormat with the reader's refusals":                82434,
+		"by NewDurationFormat":                                           86724,
+		"by NewDurationFormat with the reader's refusals":                86724,
+		"by NewEpochSecondsFormat":                                       119238,
+		"by NewEpochSecondsFormat with the reader's refusals":            119238,
+		"by NewPeriodFormat":                                             48081,
+		"by NewPeriodFormat with the reader's refusals":                  48081,
+		"by NewTimeFormat":                                               102645,
+		"by NewTimeFormat with the reader's refusals":                    102645,
+		"by StandardDate":                                                52488,
+		"by StandardDateTime":                                            43674,
+		"by StandardDuration":                                            63282,
+		"by StandardEpochSeconds":                                        44658,
+		"by StandardPeriod":                                              33411,
+		"by StandardTime":                                                64047,
 		"read again":                                                     772,
 		"read again, nothing read":                                       136,
 		"read back":                                                      1988,
@@ -1260,17 +1285,40 @@ var datetimeCounts = Counts{
 		"NewTimeFormat with the reader's read refusal alone":             10,
 		"NewTimeFormat with the reader's write refusal alone":            10,
 		"by NewDateFormat with the reader's read refusal alone":          4518,
-		"by NewDateFormat with the reader's write refusal alone":         48160,
+		"by NewDateFormat with the reader's write refusal alone":         54180,
 		"by NewDateTimeFormat with the reader's read refusal alone":      7590,
-		"by NewDateTimeFormat with the reader's write refusal alone":     66528,
+		"by NewDateTimeFormat with the reader's write refusal alone":     74844,
 		"by NewDurationFormat with the reader's read refusal alone":      4752,
-		"by NewDurationFormat with the reader's write refusal alone":     72864,
+		"by NewDurationFormat with the reader's write refusal alone":     81972,
 		"by NewEpochSecondsFormat with the reader's read refusal alone":  7863,
-		"by NewEpochSecondsFormat with the reader's write refusal alone": 99000,
+		"by NewEpochSecondsFormat with the reader's write refusal alone": 111375,
 		"by NewPeriodFormat with the reader's read refusal alone":        2559,
-		"by NewPeriodFormat with the reader's write refusal alone":       40464,
+		"by NewPeriodFormat with the reader's write refusal alone":       45522,
 		"by NewTimeFormat with the reader's read refusal alone":          8271,
-		"by NewTimeFormat with the reader's write refusal alone":         83888,
+		"by NewTimeFormat with the reader's write refusal alone":         94374,
+		"ParseDateTimeValueRange(among characters past U+FFFF)":          4214,
+		"ParseDateValueRange(among characters past U+FFFF)":              3354,
+		"ParseDurationValueRange(among characters past U+FFFF)":          3786,
+		"ParseEpochSecondsValueRange(among characters past U+FFFF)":      4647,
+		"ParseMonthsRange(among characters past U+FFFF)":                 2083,
+		"ParseNanosecondsRange(among characters past U+FFFF)":            3786,
+		"ParsePeriodValueRange(among characters past U+FFFF)":            2083,
+		"ParseRange(among characters past U+FFFF)":                       23538,
+		"ParseSecondsRange(among characters past U+FFFF)":                4647,
+		"ParseStringRange(among characters past U+FFFF)":                 23538,
+		"ParseTimeValueRange(among characters past U+FFFF)":              5454,
+		"TryParseDateTimeValueRange(among characters past U+FFFF)":       4214,
+		"TryParseDateValueRange(among characters past U+FFFF)":           3354,
+		"TryParseDurationValueRange(among characters past U+FFFF)":       3786,
+		"TryParseEpochSecondsValueRange(among characters past U+FFFF)":   4647,
+		"TryParseMonthsRange(among characters past U+FFFF)":              2083,
+		"TryParseNanosecondsRange(among characters past U+FFFF)":         3786,
+		"TryParsePeriodValueRange(among characters past U+FFFF)":         2083,
+		"TryParseRange(among characters past U+FFFF)":                    23538,
+		"TryParseSecondsRange(among characters past U+FFFF)":             4647,
+		"TryParseStringRange(among characters past U+FFFF)":              23538,
+		"TryParseTimeValueRange(among characters past U+FFFF)":           5454,
+		"ValidRange(among characters past U+FFFF)":                       23538,
 	},
 }
 

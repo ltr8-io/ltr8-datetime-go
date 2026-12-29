@@ -205,7 +205,15 @@ Each is easy to break silently; the test that holds it is named.
   `TestTheSmallRulesOfAPortsRefusal`, `TestTheWordsOfARefusalAreHeldInEachForm`,
   `TestATextIsAlteredOnlyPastTheIndex`, `TestACapabilityIsKnownByEachThatNamesIt`,
   `TestTheFigureOfABoundIsOfItsOptionAndItsRow`,
-  `TestARefusalInsideAnotherIsOfTheLibraryToADepth`). Each check of the suite's files and of its
+  `TestARefusalInsideAnotherIsOfTheLibraryToADepth`, `TestTheToolsNoteOfNoPlantIsNoPlant`,
+  `TestAWriteDeclinesOnlyForTheCauseStated`,
+  `TestAWriteThatIsAFunctionTakesTheFormatOnlyWhereItsFirstParameterDoes`,
+  `TestTheNotesAreOneLineOfEachKind`, `TestAConstraintInForceByARuleIsStated`,
+  `TestAMemberOfATypeOfSeveralFormatsIsStatedOnce`, `TestACaseAskedInNoRangeIsListed`,
+  `TestAnAnswerIsComparedByItsType`, `TestOneTypeMayBeTheRefusalOfSeveralKinds`,
+  `TestAFigureOfSeveralValuesIsHeldByEach`, `TestAFigureOfTheReadmeIsReadWithItsUnit`,
+  `TestTheDigitBoundOfAWriteIsHeld`, `TestARunIsJudgedByMovingItAndByTheWordsOfOtherCases`,
+  `TestARunOfTheTextAWriteWouldWriteIsListed`). Each check of the suite's files and of its
   README, and each statement of the adapter, planted wrong in the made-up hub, is found
   (`TestEachFaultOfTheMadeUpSuiteIsFound`, `TestEachStatementOfTheMadeUpAdapterIsHeld`).
   `suite_test.go` reads the suite's texts for
