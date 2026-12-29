@@ -306,7 +306,9 @@ Each is easy to break silently; the test that holds it is named.
   (`TestThePublicSurface`), by kind as well (`TestTheKindOfEachName`). The hub's `docs/surface.md`
   lists 1.0.0's names, and a change to the surface is a change to it too. **The one dependency is
   ltr8-unicode-units** (`TestNoDependency`).
-- **The README's examples are the example tests** (`TestReadmeExamplesAreRun`).
+- **The README's examples are the example tests** (`TestReadmeExamplesAreRun`). Its Origin names
+  the hub's documents, its suite and the standards, and no other port
+  (`TestTheOriginNamesTheHubAndNoPort`).
 - **No literal control character, and no prose line past 100 columns**
   (`TestNoLiteralControlCharacters`, `TestLinesAreWithin100Columns`). Every test that this file
   names exists (`TestEveryTestThatClaudeMdNamesExists`).
