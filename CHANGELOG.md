@@ -3,7 +3,7 @@
 What each version of `ltr8.io/datetime` changed. Its `MAJOR.MINOR` is the project's, the same in
 every port; its patch is this port's own.
 
-## Unreleased
+## 1.1.0 - YYYY-MM-DD
 
 The functions and the parsers become formats, one for each form, which read and write a value under
 one set of options, for ltr8-io/ltr8-io-standards#99, and a sixth format reads and writes a count
