@@ -30,11 +30,11 @@ https://ltr8.io/datetime/go, and the documentation of the ltr8 libraries is publ
 https://ltr8.io.
 
 ```
-go get ltr8.io/datetime@v1.0.0
+go get ltr8.io/datetime@v1.1.0
 ```
 
-This README is of `main`, which is not released: it reads and writes by formats, where 1.0.0 has
-functions and parsers. From 1.0.0, below, gives the call on a format for each name of 1.0.0.
+It reads and writes by formats, where 1.0.0 has functions and parsers. From 1.0.0, below, gives
+the call on a format for each name of 1.0.0.
 
 ## What the library refuses that the standard admits
 
