@@ -969,9 +969,16 @@ func formatAdapter(kind string) *FormatAdapter {
 }
 
 // countTexts is the text of a count's value, where it has one, which the library spells of the
-// count, as a text a caller gave, but where it is the figure of an exclusive bound the case sets:
-// a count refused at an exclusive bound is that bound, and its refusal holds the figure as its
-// Bound, the option's, which the reader would read, as base16, for the octets of the text.
+// count, as a text a caller gave, but where it is the figure of an exclusive bound the case sets.
+// A count refused at an exclusive bound is that bound, and its refusal holds the option's figure
+// as its Bound, so the text and the figure are the same digits by the case's own making. The
+// shared reader takes a text of an even count of at least six digits and no "-" as base16 octets,
+// holds those octets as a whole, and finds their %x form, which is the decimal text, in the
+// refusal's %#v; its exemption of a figure is of the octets and not of their %x form. Four texts
+// of the suite collide so: 1659578233, 253402300799, 253402300800 and 300000000000. The same
+// condition sets aside the others at an exclusive bound, whose digits are the case's own option
+// and lose nothing. The set-aside goes when the shared reader exempts a whole's %x form that is a
+// figure.
 func countTexts(c *Case, fields any) []string {
 	text, has := fields.(map[string]any)["text"].(string)
 	if !has {

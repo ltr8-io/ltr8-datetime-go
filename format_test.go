@@ -1220,6 +1220,12 @@ func TestAConstraintRefusalsBoundIsTheOptionsFigure(t *testing.T) {
 	std, stdHook := counts(datetime.EpochSecondsOptions{})
 	dateMin, err := datetime.NewDateFormat(datetime.DateOptions{Min: &date})
 	must(t, err)
+	dateAbove, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: &date})
+	must(t, err)
+	dateMax, err := datetime.NewDateFormat(datetime.DateOptions{Max: &date})
+	must(t, err)
+	dateBelow, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMax: &date})
+	must(t, err)
 	timeMax, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Max: &noon})
 	must(t, err)
 	dtAbove, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ExclusiveMin: &instant})
@@ -1282,6 +1288,19 @@ func TestAConstraintRefusalsBoundIsTheOptionsFigure(t *testing.T) {
 		{"a count's default Max, written", func() error { return read(std.AppendSeconds(nil, 253402300800)) },
 			func() error { return read(stdHook.AppendSeconds(nil, 253402300800)) }, datetime.ConstraintMax, 253402300799},
 		{"a date's Min, read", func() error { return read(dateMin.Parse("2019-12-31")) }, nil, datetime.ConstraintMin, -1},
+		{"a date's Min, written", func() error { return read(dateMin.AppendFields(nil, 2019, 12, 31)) }, nil,
+			datetime.ConstraintMin, -1},
+		{"a date's ExclusiveMin, read", func() error { return read(dateAbove.Parse("2020-01-01")) }, nil,
+			datetime.ConstraintExclusiveMin, -1},
+		{"a date's ExclusiveMin, written", func() error { return read(dateAbove.Append(nil, date)) }, nil,
+			datetime.ConstraintExclusiveMin, -1},
+		{"a date's Max, read", func() error { return read(dateMax.Parse("2020-01-02")) }, nil, datetime.ConstraintMax, -1},
+		{"a date's Max, written", func() error { return read(dateMax.AppendString(nil, "2020-01-02")) }, nil,
+			datetime.ConstraintMax, -1},
+		{"a date's ExclusiveMax, read", func() error { return read(dateBelow.Parse("2020-01-01")) }, nil,
+			datetime.ConstraintExclusiveMax, -1},
+		{"a date's ExclusiveMax, written", func() error { return read(dateBelow.Append(nil, date)) }, nil,
+			datetime.ConstraintExclusiveMax, -1},
 		{"a time's Max, written", func() error { return read(timeMax.Append(nil, late)) }, nil, datetime.ConstraintMax, -1},
 		{"a date-time's ExclusiveMin, read", func() error { return read(dtAbove.Parse("2020-01-01T00:00:00Z")) }, nil,
 			datetime.ConstraintExclusiveMin, -1},
