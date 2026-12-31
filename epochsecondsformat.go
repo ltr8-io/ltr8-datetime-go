@@ -285,9 +285,22 @@ func (f *EpochSecondsFormat) lengthFigure(c Constraint) int64 {
 	return f.most
 }
 
+// figure is the Bound of the library's error of a refusal: the figure of the option broken, a
+// length's, or a bound's count of seconds as the caller gave it, the default's where no bound of
+// that side is set, which is what the EpochSecondsReadRefusal's Bound is handed.
+func (f *EpochSecondsFormat) figure(j judged) int64 {
+	switch j.kind {
+	case refusedLength:
+		return f.lengthFigure(j.constraint())
+	case refusedBound:
+		return f.bound(j.constraint())
+	}
+	return -1
+}
+
 func refuseEpochSecondsRead[T text](f *EpochSecondsFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()),
+		return libraryError(j, from+j.index, whatEpochSeconds, false, f.figure(j),
 			readCount(text[from:to], j))
 	}
 	s := handed(text, to)
@@ -309,7 +322,7 @@ func refuseEpochSecondsRead[T text](f *EpochSecondsFormat, text T, from, to int,
 // write of a count would have appended, which is ASCII and nil where the write is of a string.
 func (f *EpochSecondsFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatEpochSeconds, false, f.lengthFigure(j.constraint()),
+		return libraryError(j, j.index, whatEpochSeconds, false, f.figure(j),
 			writeCount(j, given, made))
 	}
 	switch j.kind {

@@ -962,8 +962,33 @@ func formatAdapter(kind string) *FormatAdapter {
 			return n, ok
 		}
 		fa.More, fa.MoreRequired = dateTimeOfCount, dateTimeAsked
+		fa.ValueTexts = countTexts
+		fa.Aside = &Aside{What: "a count's text that is the figure of an exclusive bound the case sets", Of: isCountText}
 	}
 	return fa
+}
+
+// countTexts is the text of a count's value, where it has one, which the library spells of the
+// count, as a text a caller gave, but where it is the figure of an exclusive bound the case sets:
+// a count refused at an exclusive bound is that bound, and its refusal holds the figure as its
+// Bound, the option's, which the reader would read, as base16, for the octets of the text.
+func countTexts(c *Case, fields any) []string {
+	text, has := fields.(map[string]any)["text"].(string)
+	if !has {
+		return nil
+	}
+	for _, option := range []string{"exclusive_min", "exclusive_max"} {
+		if n, ok := c.Options[option].(int64); ok && strconv.FormatInt(n, 10) == text {
+			return nil
+		}
+	}
+	return []string{text}
+}
+
+// isCountText is whether a string is the text of a count, an optional "-" and digits.
+func isCountText(s string) bool {
+	_, err := strconv.ParseInt(s, 10, 64)
+	return err == nil && s[0] != '+'
 }
 
 func isEpoch(c *Case) bool { return c.Format == "epoch-seconds" }
