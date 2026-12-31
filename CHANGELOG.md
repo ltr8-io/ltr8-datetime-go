@@ -7,9 +7,8 @@ every port; its patch is this port's own.
 
 The functions and the parsers become formats, one for each form, which read and write a value under
 one set of options, for ltr8-io/ltr8-io-standards#99, and a sixth format reads and writes a count
-of seconds from the epoch, for ltr8-io/ltr8-datetime#58. The suite's pin moves to
-ltr8-io/ltr8-datetime at `0f21483`, which adds the count's cases and is written to version 3 of the
-case format. Against 1.0.0 it removes released names; each break is listed here.
+of seconds from the epoch, for ltr8-io/ltr8-datetime#58. Against 1.0.0 it removes released names;
+each break is listed here.
 
 What a caller of 1.0.0 loses:
 
@@ -54,7 +53,6 @@ What it gains:
   the read was given and its range, a read of octets a copy of the array up to the range's end, and
   a write's the text and never the value, a write's `Length` no text, and `Unwritable` nothing of
   the value. A nil one is the library's errors. A refusal that answers a nil error panics.
-
 - `EpochSecondsFormat`, made by `NewEpochSecondsFormat` from `EpochSecondsOptions`, and
   `StandardEpochSeconds`: a count of seconds from 1970-01-01T00:00:00Z, leap seconds not counted,
   read from `["-"] 1*DIGIT` to the `time.Time` of its instant in `UnknownOffset()`, by `Parse` and
