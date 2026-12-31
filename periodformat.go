@@ -171,6 +171,15 @@ func (f *PeriodFormat) lengthFigure(c Constraint) int64 {
 	return f.most
 }
 
+// figure is the Bound of the library's error of a refusal: the figure of a length broken, and -1
+// for a bound or MultipleOf, which is held in a Period and is no whole number.
+func (f *PeriodFormat) figure(j judged) int64 {
+	if j.kind == refusedLength {
+		return f.lengthFigure(j.constraint())
+	}
+	return -1
+}
+
 // judgePeriod says why a period's text is refused: its length, then its form, then the options. A
 // period's limit names the side of zero, so the judgement keeps whether the text is negative.
 func judgePeriod[T text](f *PeriodFormat, part T) (int64, judged) {
@@ -194,7 +203,7 @@ func negativeText[T text](part T, j judged) bool {
 func refusePeriodRead[T text](f *PeriodFormat, text T, from, to int, j judged) error {
 	negative := negativeText(text[from:to], j)
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatPeriod, negative, f.lengthFigure(j.constraint()),
+		return libraryError(j, from+j.index, whatPeriod, negative, f.figure(j),
 			readCount(text[from:to], j))
 	}
 	s := handed(text, to)
@@ -215,7 +224,7 @@ func refusePeriodRead[T text](f *PeriodFormat, text T, from, to int, j judged) e
 // refuseWrite makes the error of a write refused, as [DurationFormat]'s does.
 func (f *PeriodFormat) refuseWrite(j judged, given string, made []byte, negative bool) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatPeriod, negative, f.lengthFigure(j.constraint()),
+		return libraryError(j, j.index, whatPeriod, negative, f.figure(j),
 			writeCount(j, given, made))
 	}
 	switch j.kind {

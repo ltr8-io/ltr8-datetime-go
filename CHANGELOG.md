@@ -74,7 +74,7 @@ What it gains:
   past it.
 - `ConstraintError.Count`, before `Bound`: the length in code points of the text refused for
   `MinLength` or `MaxLength`, of the text read or of the text a write would have written, and -1
-  for every other constraint, as `Bound` is. A read that refuses a text for its length counts it
+  for every other constraint. A read that refuses a text for its length counts it
   whole to make the error; `Valid`, the quiet reads and the checks count no more than the judgement
   needs.
 
@@ -92,6 +92,15 @@ What it must change:
 - A format's write of a duration or a period is held to the format's `MinLength` and `MaxLength`,
   as its read is, and its write of any value to the format's bounds, `FractionDigits` and
   `MultipleOf`: a write refuses for the option what a read would refuse.
+- `ConstraintError.Bound` is the figure of the option broken wherever that figure is a whole
+  number, of a read and of a write, and was 1.0.0's figure of a length alone, -1 of any other
+  option. It answers the `FractionDigits` of a time, a date-time and a duration refused for it, and
+  of a count of seconds refused for `Min`, `ExclusiveMin`, `Max` or `ExclusiveMax` the bound's count
+  of seconds as the option gives it, or -62167219200 or 253402300799 where no bound of that side is
+  set: the figure its caller's refusal is handed. A bound held in the value's own type, of a date, a
+  time, a date-time, a duration or a period, `MultipleOf` among them, is -1 as it was. A caller that
+  told a length from another constraint by a `Bound` of -1 tests `Constraint`, or `Count`, which is
+  a length's alone. No type changes.
 - Two formats of the same reading are two values, where two parsers of the same reading were `==`.
 - A switch over a `TextReason` meets `TextReasonFraction`, which a write of a count alone gives.
 

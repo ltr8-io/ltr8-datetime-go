@@ -173,7 +173,7 @@ func judgeOffsetTime[T text](f *TimeFormat, part T) (fields, judged) {
 
 func refuseOffsetTimeRead[T text](f *TimeFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatTime, false, 0, -1)
+		return libraryError(j, from+j.index, whatTime, false, f.digits.figureOf(j), -1)
 	}
 	s := handed(text, to)
 	switch j.kind {
@@ -195,7 +195,7 @@ func refuseOffsetTimeRead[T text](f *TimeFormat, text T, from, to int, j judged)
 // write of a value would have appended, nil where the write is of a string.
 func (f *TimeFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatTime, false, 0, -1)
+		return libraryError(j, j.index, whatTime, false, f.digits.figureOf(j), -1)
 	}
 	switch j.kind {
 	case refusedBound:

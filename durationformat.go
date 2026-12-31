@@ -211,6 +211,19 @@ func (f *DurationFormat) lengthFigure(c Constraint) int64 {
 	return f.most
 }
 
+// figure is the Bound of the library's error of a refusal: the figure of the option broken, a
+// length's or FractionDigits', and -1 for a bound or MultipleOf, which is held in a time.Duration
+// and is no whole number.
+func (f *DurationFormat) figure(j judged) int64 {
+	switch j.kind {
+	case refusedLength:
+		return f.lengthFigure(j.constraint())
+	case refusedFraction:
+		return f.digits.figure
+	}
+	return -1
+}
+
 // fractionOf is the nanoseconds of the fraction of a second in a count of them.
 func fractionOf(nanos int64) int { return int(nanos % nsPerSecond) }
 
@@ -229,7 +242,7 @@ func judgeDuration[T text](f *DurationFormat, part T) (int64, judged) {
 
 func refuseDurationRead[T text](f *DurationFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatDuration, false, f.lengthFigure(j.constraint()),
+		return libraryError(j, from+j.index, whatDuration, false, f.figure(j),
 			readCount(text[from:to], j))
 	}
 	s := handed(text, to)
@@ -255,7 +268,7 @@ func refuseDurationRead[T text](f *DurationFormat, text T, from, to int, j judge
 // text's length is counted only for a refusal of its length.
 func (f *DurationFormat) refuseWrite(j judged, given string, made []byte) error {
 	if f.write == nil {
-		return libraryError(j, j.index, whatDuration, false, f.lengthFigure(j.constraint()),
+		return libraryError(j, j.index, whatDuration, false, f.figure(j),
 			writeCount(j, given, made))
 	}
 	switch j.kind {

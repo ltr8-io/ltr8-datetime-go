@@ -174,6 +174,16 @@ func digitsOf(fractionDigits *int64) (digits, error) {
 // broken reports whether a fraction of nanoseconds is not a whole number of 10^-n seconds.
 func (d digits) broken(nanosecond int) bool { return nanosecond%d.step != 0 }
 
+// figureOf is the Bound of the library's error of a time or a date-time: FractionDigits where the
+// fraction broke it, and -1 for a bound, which is held in the value's own type and is no whole
+// number.
+func (d digits) figureOf(j judged) int64 {
+	if j.kind == refusedFraction {
+		return d.figure
+	}
+	return -1
+}
+
 // The text a scan reads: a string, or the octets of a read of a []byte, which are judged where
 // they are and never copied to be judged.
 type text interface{ string | []byte }
@@ -329,14 +339,13 @@ func scanned(reason Reason, index int) judged {
 }
 
 // libraryError is the library's own error of a refusal, which holds nothing of the text but its
-// length: index is into the text given, negative says that a period's text is, figure is the bound
-// of a length and count the text's length in code points, which readCount and writeCount make.
+// length: index is into the text given, negative says that a period's text is, figure is the
+// format's figure of the option broken, which its figure method makes, and count the text's length
+// in code points, which readCount and writeCount make.
 func libraryError(j judged, index int, what string, negative bool, figure, count int64) error {
 	switch j.kind {
-	case refusedLength:
+	case refusedLength, refusedBound, refusedFraction:
 		return &ConstraintError{Constraint: j.constraint(), Count: count, Bound: figure}
-	case refusedBound, refusedFraction:
-		return &ConstraintError{Constraint: j.constraint(), Count: -1, Bound: -1}
 	case refusedUnwritable:
 		return &TextError{Reason: j.unwritable()}
 	case refusedDigits:

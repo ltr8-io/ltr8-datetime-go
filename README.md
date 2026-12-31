@@ -484,8 +484,13 @@ one of three, whose text is the suite's, its `Bound` is the limit's figure as an
 | `LimitMonthsRange`, `MONTHS_RANGE` | period | months outside -2^31 to 2^31 - 1 | 2^31 - 1, or -2^31 of a negative period |
 
 No option moves a limit: a caller who needs the value stores it another way, or reads it with
-another reader. A `*ConstraintError` holds the figure that a length was held to as `Bound`, the
-`MinLength` or the `MaxLength` in code points, and -1 for any other option. A `*SyntaxError`, a
+another reader. A `*ConstraintError` holds as `Bound` the figure of the option broken, where that
+figure is a whole number: the `MinLength` or the `MaxLength` in code points, the `FractionDigits` of
+a time, a date-time or a duration, and a count of seconds' `Min`, `ExclusiveMin`, `Max` or
+`ExclusiveMax` as the caller gave it, or the default's, -62167219200 or 253402300799, where no bound
+of that side is set. It is -1 for a bound held in the value's own type: a date's, a time's, a
+date-time's, a duration's or a period's bounds and `MultipleOf`. Its `Count` is a length's alone,
+and -1 for any other option. A `*SyntaxError`, a
 `*ConstraintError` and a `*LimitError` are each a `ParserError`, an interface that these three alone
 implement, so `errors.As` with a `ParserError` finds any refusal of a read of the six formats. A
 `*TextError`, which a write gives, and a `*RangeError` are none of them, and a duration or a period
@@ -523,8 +528,8 @@ the value.
 | `Limit` | a time, a date-time, a duration, a period | the limit, its figure and the index | `*LimitError` |
 | `Length` | a duration, a period, a count | the constraint, the count in code points and the bound | `*ConstraintError` with the bound |
 | `MaxDigits` | a count | the figure of `MaxDigits` and the index of the first digit past it | `*SyntaxError` of `DIGIT` |
-| `FractionDigits` | a time, a date-time, a duration | the figure of `FractionDigits` | `*ConstraintError`, bound -1 |
-| `Bound` | every format | the constraint and the bound, of the value's type, a `MultipleOf` among them | `*ConstraintError`, bound -1 |
+| `FractionDigits` | a time, a date-time, a duration | the figure of `FractionDigits` | `*ConstraintError` with the bound |
+| `Bound` | every format | the constraint and the bound, of the value's type, a `MultipleOf` among them | `*ConstraintError`: of a count, with the bound; of the others, bound -1 |
 | `Unwritable`, of a write | a date, a date-time, a duration, a count | the `TextReason` | `*TextError` |
 
 A time and a period have no `Unwritable`, since every `OffsetTime` and every `Period` has a text.
@@ -752,10 +757,11 @@ Against 1.0.0 the functions and the parsers are gone, and each is a call on a fo
 | `MinLength: new(8)` of an option | `MinLength: new(int64(8))` |
 
 The parser beside an error of options was the zero one, which admits every value; the format beside
-one is `nil`. `ConstraintError.Bound` is an `int64`. A duration's or a period's write is held to the
-format's length. No answer of a read changed: every text is read or refused as 1.0.0 read or
-refused it, for the same reason at the same index. The count of seconds is new. `CHANGELOG.md`
-lists each change.
+one is `nil`. `ConstraintError.Bound` is an `int64`, and holds the figure of `FractionDigits` and of
+a count's bound beside a length's, where 1.0.0's held a length's alone. A duration's or a period's
+write is held to the format's length. No answer of a read changed: every text is read or refused as
+1.0.0 read or refused it, for the same reason at the same index. The count of seconds is new.
+`CHANGELOG.md` lists each change.
 
 ## Cost
 

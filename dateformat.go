@@ -140,7 +140,7 @@ func judgeDate[T text](f *DateFormat, part T) (fields, judged) {
 // refuseDateRead makes the error of a read refused. The library's own is made with nothing copied.
 func refuseDateRead[T text](f *DateFormat, text T, from, to int, j judged) error {
 	if f.read == nil {
-		return libraryError(j, from+j.index, whatDate, false, 0, -1)
+		return libraryError(j, from+j.index, whatDate, false, -1, -1)
 	}
 	s := handed(text, to)
 	if j.kind == refusedBound {
@@ -167,7 +167,7 @@ func (f *DateFormat) judgeValue(year int64, month, day int) judged {
 
 func (f *DateFormat) refuseValue(j judged, year int64, month, day int) error {
 	if f.write == nil {
-		return libraryError(j, 0, whatDate, false, 0, -1)
+		return libraryError(j, 0, whatDate, false, -1, -1)
 	}
 	if j.kind == refusedUnwritable {
 		return answered(f.write.Unwritable(f, j.unwritable()), "DateWriteRefusal", "Unwritable")
@@ -213,7 +213,7 @@ func (f *DateFormat) AppendString(dst []byte, text string) ([]byte, error) {
 		return append(dst, text...), nil
 	}
 	if f.write == nil {
-		return dst, libraryError(j, j.index, whatDate, false, 0, -1)
+		return dst, libraryError(j, j.index, whatDate, false, -1, -1)
 	}
 	if j.kind == refusedBound {
 		return dst, answered(f.write.Bound(text, f, j.constraint(), f.b.bound(j.constraint())),

@@ -253,9 +253,14 @@ Each is easy to break silently; the test that holds it is named.
   reads and the checks (`TestNoTextThatTheLengthRefusesIsRead`,
   `TestTheGuardedTextFaultsWhereItIsRead`). The library's own refusal of a length counts the text
   whole, since its `Count` is the text's length in code points beside its `Bound`, of a read, a
-  range, octets and a write alike, a character beyond U+FFFF one, and -1 for both on every other
+  range, octets and a write alike, a character beyond U+FFFF one, and a Count of -1 on every other
   constraint (`TestALengthRefusalHoldsTheCount`). It is built for
   darwin and linux, and holds `unsafe`, which no other file may.
+- **A constraint's refusal holds the option's figure as its `Bound`**, where the figure is a whole
+  number: a length's, `FractionDigits`, and a count of seconds' bound, the default's where no bound
+  of that side is set; and -1 for a bound held in the value's own type. It is so of a read and of a
+  write, and a caller's refusal is handed the same figure
+  (`TestAConstraintRefusalsBoundIsTheOptionsFigure`).
 - **A refusal holds nothing of the text and nothing of the value**: no field, no message, no
   `%+v` or `%#v` (`TestErrorsHoldNoText`).
 - **The default is 64 code points and the upper bound 512**, for a duration and a period, and one

@@ -1054,7 +1054,7 @@ func TestTheKindOfEachName(t *testing.T) {
 // a read and of a write, whatever its size: a character beyond U+FFFF counts one, where it is four
 // octets, and so does each maximal subpart of octets that are no UTF-8. A text past four times the
 // maximum in octets, which the judgement refuses unread, is counted whole for the error. Every
-// other constraint holds -1 for both.
+// other constraint holds -1 for the count, and a count's bound its figure.
 func TestALengthRefusalHoldsTheCount(t *testing.T) {
 	const astral = "\U0001F600"
 	short, err := datetime.NewDurationFormat(datetime.DurationOptions{MinLength: new(int64(8))})
@@ -1143,16 +1143,193 @@ func TestALengthRefusalHoldsTheCount(t *testing.T) {
 		{"a bound on the value, of a read", func() error {
 			_, err := count.ParseSeconds("5100")
 			return err
-		}, datetime.ConstraintMax, -1, -1},
+		}, datetime.ConstraintMax, -1, 50},
 		{"a bound on the value, of a write", func() error {
 			_, err := count.AppendSeconds(nil, 5100)
 			return err
-		}, datetime.ConstraintMax, -1, -1},
+		}, datetime.ConstraintMax, -1, 50},
 	} {
 		err := tc.call()
 		refusal, ok := err.(*datetime.ConstraintError)
 		if !ok || refusal.Constraint != tc.constraint || refusal.Count != tc.count || refusal.Bound != tc.bound {
 			t.Errorf("%s: %#v, want %s of count %d and bound %d", tc.name, err, tc.constraint, tc.count, tc.bound)
+		}
+	}
+}
+
+// A constraint's refusal holds as its Bound the figure of the option broken where that figure is a
+// whole number: FractionDigits, 0 among them, and a count of seconds' bound as the caller gave it,
+// an exclusive one itself, or the default's where no bound of that side is set. A bound held in
+// the value's own type is -1. A caller's refusal of the same constraint is handed the same figure.
+// Of a read and of a write alike, and the count is -1 of each.
+func TestAConstraintRefusalsBoundIsTheOptionsFigure(t *testing.T) {
+	n := func(v int64) *int64 { return &v }
+	date, err := datetime.NewDate(2020, 1, 1)
+	must(t, err)
+	noon, err := datetime.NewOffsetTime(12, 0, 0, 0, 0, false)
+	must(t, err)
+	fine, err := datetime.NewOffsetTime(12, 0, 0, 100_000, 0, false)
+	must(t, err)
+	half, err := datetime.NewOffsetTime(12, 0, 0, 500_000_000, 0, false)
+	must(t, err)
+	late, err := datetime.NewOffsetTime(13, 0, 0, 0, 0, false)
+	must(t, err)
+	instant := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	fineInstant := time.Date(2020, 1, 1, 0, 0, 0, 100_000, time.UTC)
+	hour, year := time.Hour, datetime.NewPeriod(12)
+	times := func(o datetime.OffsetTimeOptions) (*datetime.TimeFormat, *datetime.TimeFormat) {
+		lib, err := datetime.NewTimeFormat(o)
+		must(t, err)
+		o.ReadRefusal, o.WriteRefusal = timeRecorder{}, timeWriter{}
+		hook, err := datetime.NewTimeFormat(o)
+		must(t, err)
+		return lib, hook
+	}
+	dateTimes := func(o datetime.DateTimeOptions) (*datetime.DateTimeFormat, *datetime.DateTimeFormat) {
+		lib, err := datetime.NewDateTimeFormat(o)
+		must(t, err)
+		o.ReadRefusal, o.WriteRefusal = dateTimeRecorder{}, dateTimeWriter{}
+		hook, err := datetime.NewDateTimeFormat(o)
+		must(t, err)
+		return lib, hook
+	}
+	durations := func(o datetime.DurationOptions) (*datetime.DurationFormat, *datetime.DurationFormat) {
+		lib, err := datetime.NewDurationFormat(o)
+		must(t, err)
+		o.ReadRefusal, o.WriteRefusal = durationRecorder{}, durationWriter{}
+		hook, err := datetime.NewDurationFormat(o)
+		must(t, err)
+		return lib, hook
+	}
+	counts := func(o datetime.EpochSecondsOptions) (*datetime.EpochSecondsFormat, *datetime.EpochSecondsFormat) {
+		lib, err := datetime.NewEpochSecondsFormat(o)
+		must(t, err)
+		o.ReadRefusal, o.WriteRefusal = epochRecorder{}, epochWriter{}
+		hook, err := datetime.NewEpochSecondsFormat(o)
+		must(t, err)
+		return lib, hook
+	}
+	time3, time3Hook := times(datetime.OffsetTimeOptions{FractionDigits: n(3)})
+	time0, time0Hook := times(datetime.OffsetTimeOptions{FractionDigits: n(0)})
+	dt3, dt3Hook := dateTimes(datetime.DateTimeOptions{FractionDigits: n(3)})
+	du3, du3Hook := durations(datetime.DurationOptions{FractionDigits: n(3)})
+	least, leastHook := counts(datetime.EpochSecondsOptions{Min: n(-10)})
+	above, aboveHook := counts(datetime.EpochSecondsOptions{ExclusiveMin: n(-10)})
+	most, mostHook := counts(datetime.EpochSecondsOptions{Max: n(50)})
+	below, belowHook := counts(datetime.EpochSecondsOptions{ExclusiveMax: n(50)})
+	std, stdHook := counts(datetime.EpochSecondsOptions{})
+	dateMin, err := datetime.NewDateFormat(datetime.DateOptions{Min: &date})
+	must(t, err)
+	dateAbove, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMin: &date})
+	must(t, err)
+	dateMax, err := datetime.NewDateFormat(datetime.DateOptions{Max: &date})
+	must(t, err)
+	dateBelow, err := datetime.NewDateFormat(datetime.DateOptions{ExclusiveMax: &date})
+	must(t, err)
+	timeMax, err := datetime.NewTimeFormat(datetime.OffsetTimeOptions{Max: &noon})
+	must(t, err)
+	dtAbove, err := datetime.NewDateTimeFormat(datetime.DateTimeOptions{ExclusiveMin: &instant})
+	must(t, err)
+	duMax, err := datetime.NewDurationFormat(datetime.DurationOptions{Max: &hour})
+	must(t, err)
+	duMultiple, err := datetime.NewDurationFormat(datetime.DurationOptions{MultipleOf: &hour})
+	must(t, err)
+	peMin, err := datetime.NewPeriodFormat(datetime.PeriodOptions{Min: &year})
+	must(t, err)
+	peMultiple, err := datetime.NewPeriodFormat(datetime.PeriodOptions{MultipleOf: &year})
+	must(t, err)
+	read := func(_ any, err error) error { return err }
+	for _, tc := range []struct {
+		name       string
+		lib, hook  func() error
+		constraint datetime.Constraint
+		bound      int64
+	}{
+		{"a time's fraction, read", func() error { return read(time3.Parse("12:00:00.0001Z")) },
+			func() error { return read(time3Hook.Parse("12:00:00.0001Z")) }, datetime.ConstraintFractionDigits, 3},
+		{"a time's fraction, written", func() error { return read(time3.Append(nil, fine)) },
+			func() error { return read(time3Hook.Append(nil, fine)) }, datetime.ConstraintFractionDigits, 3},
+		{"a time's fraction of FractionDigits 0, read", func() error { return read(time0.Parse("12:00:00.5Z")) },
+			func() error { return read(time0Hook.Parse("12:00:00.5Z")) }, datetime.ConstraintFractionDigits, 0},
+		{"a time's fraction of FractionDigits 0, written", func() error { return read(time0.Append(nil, half)) },
+			func() error { return read(time0Hook.Append(nil, half)) }, datetime.ConstraintFractionDigits, 0},
+		{"a date-time's fraction, read", func() error { return read(dt3.Parse("2020-01-01T00:00:00.0001Z")) },
+			func() error { return read(dt3Hook.Parse("2020-01-01T00:00:00.0001Z")) }, datetime.ConstraintFractionDigits, 3},
+		{"a date-time's fraction, written", func() error { return read(dt3.Append(nil, fineInstant)) },
+			func() error { return read(dt3Hook.Append(nil, fineInstant)) }, datetime.ConstraintFractionDigits, 3},
+		{"a duration's fraction, read", func() error { return read(du3.Parse("PT0.0001S")) },
+			func() error { return read(du3Hook.Parse("PT0.0001S")) }, datetime.ConstraintFractionDigits, 3},
+		{"a duration's fraction, written", func() error { return read(du3.Append(nil, 100*time.Microsecond)) },
+			func() error { return read(du3Hook.Append(nil, 100*time.Microsecond)) }, datetime.ConstraintFractionDigits, 3},
+		{"a count's Min, read", func() error { return read(least.ParseSeconds("-11")) },
+			func() error { return read(leastHook.ParseSeconds("-11")) }, datetime.ConstraintMin, -10},
+		{"a count's Min, written", func() error { return read(least.AppendSeconds(nil, -11)) },
+			func() error { return read(leastHook.AppendSeconds(nil, -11)) }, datetime.ConstraintMin, -10},
+		{"a count's ExclusiveMin, read", func() error { return read(above.ParseSeconds("-10")) },
+			func() error { return read(aboveHook.ParseSeconds("-10")) }, datetime.ConstraintExclusiveMin, -10},
+		{"a count's ExclusiveMin, written", func() error { return read(above.AppendSeconds(nil, -10)) },
+			func() error { return read(aboveHook.AppendSeconds(nil, -10)) }, datetime.ConstraintExclusiveMin, -10},
+		{"a count's Max, read", func() error { return read(most.ParseSeconds("51")) },
+			func() error { return read(mostHook.ParseSeconds("51")) }, datetime.ConstraintMax, 50},
+		{"a count's Max, written", func() error { return read(most.AppendSeconds(nil, 51)) },
+			func() error { return read(mostHook.AppendSeconds(nil, 51)) }, datetime.ConstraintMax, 50},
+		{"a count's ExclusiveMax, read", func() error { return read(below.ParseSeconds("50")) },
+			func() error { return read(belowHook.ParseSeconds("50")) }, datetime.ConstraintExclusiveMax, 50},
+		{"a count's ExclusiveMax, written", func() error { return read(below.AppendSeconds(nil, 50)) },
+			func() error { return read(belowHook.AppendSeconds(nil, 50)) }, datetime.ConstraintExclusiveMax, 50},
+		{"a count's ExclusiveMax of a text written", func() error { return read(below.AppendString(nil, "50")) },
+			func() error { return read(belowHook.AppendString(nil, "50")) }, datetime.ConstraintExclusiveMax, 50},
+		{"a count's default Min, read", func() error { return read(std.ParseSeconds("-62167219201")) },
+			func() error { return read(stdHook.ParseSeconds("-62167219201")) }, datetime.ConstraintMin, -62167219200},
+		{"a count's default Min, written", func() error { return read(std.AppendSeconds(nil, -62167219201)) },
+			func() error { return read(stdHook.AppendSeconds(nil, -62167219201)) }, datetime.ConstraintMin, -62167219200},
+		{"a count's default Max, read", func() error { return read(std.ParseSeconds("253402300800")) },
+			func() error { return read(stdHook.ParseSeconds("253402300800")) }, datetime.ConstraintMax, 253402300799},
+		{"a count's default Max, written", func() error { return read(std.AppendSeconds(nil, 253402300800)) },
+			func() error { return read(stdHook.AppendSeconds(nil, 253402300800)) }, datetime.ConstraintMax, 253402300799},
+		{"a date's Min, read", func() error { return read(dateMin.Parse("2019-12-31")) }, nil, datetime.ConstraintMin, -1},
+		{"a date's Min, written", func() error { return read(dateMin.AppendFields(nil, 2019, 12, 31)) }, nil,
+			datetime.ConstraintMin, -1},
+		{"a date's ExclusiveMin, read", func() error { return read(dateAbove.Parse("2020-01-01")) }, nil,
+			datetime.ConstraintExclusiveMin, -1},
+		{"a date's ExclusiveMin, written", func() error { return read(dateAbove.Append(nil, date)) }, nil,
+			datetime.ConstraintExclusiveMin, -1},
+		{"a date's Max, read", func() error { return read(dateMax.Parse("2020-01-02")) }, nil, datetime.ConstraintMax, -1},
+		{"a date's Max, written", func() error { return read(dateMax.AppendString(nil, "2020-01-02")) }, nil,
+			datetime.ConstraintMax, -1},
+		{"a date's ExclusiveMax, read", func() error { return read(dateBelow.Parse("2020-01-01")) }, nil,
+			datetime.ConstraintExclusiveMax, -1},
+		{"a date's ExclusiveMax, written", func() error { return read(dateBelow.Append(nil, date)) }, nil,
+			datetime.ConstraintExclusiveMax, -1},
+		{"a time's Max, written", func() error { return read(timeMax.Append(nil, late)) }, nil, datetime.ConstraintMax, -1},
+		{"a date-time's ExclusiveMin, read", func() error { return read(dtAbove.Parse("2020-01-01T00:00:00Z")) }, nil,
+			datetime.ConstraintExclusiveMin, -1},
+		{"a duration's Max, read", func() error { return read(duMax.Parse("PT2H")) }, nil, datetime.ConstraintMax, -1},
+		{"a duration's MultipleOf, written", func() error { return read(duMultiple.Append(nil, time.Second)) }, nil,
+			datetime.ConstraintMultipleOf, -1},
+		{"a period's Min, read", func() error { return read(peMin.Parse("P1M")) }, nil, datetime.ConstraintMin, -1},
+		{"a period's MultipleOf, written", func() error { return read(peMultiple.Append(nil, datetime.NewPeriod(1))) },
+			nil, datetime.ConstraintMultipleOf, -1},
+	} {
+		err := tc.lib()
+		refusal, ok := err.(*datetime.ConstraintError)
+		if !ok || refusal.Constraint != tc.constraint || refusal.Count != -1 || refusal.Bound != tc.bound {
+			t.Errorf("%s: %#v, want %s of count -1 and bound %d", tc.name, err, tc.constraint, tc.bound)
+			continue
+		}
+		if tc.hook == nil {
+			continue
+		}
+		c := handed(t, tc.hook())
+		got := int64(-2)
+		switch c.method {
+		case "FractionDigits":
+			got = c.figures[0]
+		case "Bound":
+			got, _ = c.bound.(int64)
+		}
+		if got != refusal.Bound {
+			t.Errorf("%s: the caller's %s was handed %v, and the library's error holds %d", tc.name, c.method, c, refusal.Bound)
 		}
 	}
 }

@@ -265,10 +265,16 @@ type ConstraintError struct {
 	// sets Count, since Go's zero value is 0, and -1 means none.
 	Count int64
 
-	// Bound is the MinLength or the MaxLength, in code points, that a text broke, which is the
-	// caller's own option or the default, and -1 for any other option. It is the option's figure
-	// and nothing of the text. A caller that builds the error sets Bound, since Go's zero value is
-	// 0, and -1 means none.
+	// Bound is the figure of the option that was broken, where that figure is a whole number: the
+	// MinLength or the MaxLength in code points, the default's where MaxLength is unset; the
+	// FractionDigits of a time, a date-time or a duration; and the Min, ExclusiveMin, Max or
+	// ExclusiveMax of an [EpochSecondsFormat], a count of seconds as the caller gave it, at an
+	// exclusive bound too, or the default's, -62167219200 or 253402300799, where no bound of that
+	// side is set. It is -1 for a bound held in the value's own type, a date's, a time's, a
+	// date-time's, a duration's or a period's Min, ExclusiveMin, Max, ExclusiveMax or MultipleOf,
+	// which a caller reads back from the format. It is the option's figure and nothing of the text
+	// or the value. A caller that builds the error sets Bound, since Go's zero value is 0, and -1
+	// means none.
 	Bound int64
 }
 
